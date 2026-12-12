@@ -1,0 +1,92 @@
+import React from 'react';
+import { Calendar, ArrowRight, Star } from 'lucide-react';
+import TattooNav from '@/components/tattoo/TattooNav';
+import StudioExperience from '@/components/tattoo/StudioExperience';
+import TattooFooter from '@/components/tattoo/TattooFooter';
+import { STUDIO_INFO } from '@/data/studioData';
+
+export default function HomePage() {
+  return (
+    <div className="bg-neutral-950 text-white min-h-screen">
+      <TattooNav />
+
+      {/* HERO SECTION */}
+      <section className="relative min-h-[82vh] flex items-center justify-center pt-16 pb-16 overflow-hidden">
+        <div className="absolute inset-0 z-0">
+          <video
+            autoPlay
+            muted
+            loop
+            playsInline
+            className="h-full w-full object-cover opacity-45"
+          >
+            <source src="/videos/tattoo_broll.mp4" type="video/mp4" />
+          </video>
+          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/75 to-neutral-950/45" />
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-6">
+          <div className="w-px h-10 bg-amber-400/60 mx-auto" />
+          <p className="text-xs font-mono font-bold uppercase tracking-[0.22em] text-amber-300">
+            {STUDIO_INFO.name} &bull; {STUDIO_INFO.artist} &bull; {STUDIO_INFO.location}
+          </p>
+
+          <div className="max-w-4xl mx-auto space-y-4">
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif font-bold tracking-tight leading-[1.08]">
+              Permanent Fine Art. <br />
+              <span className="text-amber-300 italic font-normal">
+                Built for Clean Healing.
+              </span>
+            </h1>
+            <p className="text-neutral-200 text-base sm:text-xl max-w-2xl mx-auto font-light leading-relaxed">
+              Black and grey realism, sharp lettering, fine line work, and full cover-ups by Kyle Hackett. View dated pieces from Instagram, estimate your session in BBD, and book online.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+            <a
+              href="#booking"
+              className="w-full sm:w-auto px-8 py-4 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all flex items-center justify-center gap-2.5"
+            >
+              <Calendar className="w-4 h-4" />
+              Book Your Session
+            </a>
+
+            <a
+              href="#portfolio"
+              className="w-full sm:w-auto px-8 py-4 rounded-sm bg-neutral-950/75 hover:bg-neutral-900 border border-white/25 text-white font-bold text-xs uppercase tracking-[0.2em] hover:border-amber-300 transition-all flex items-center justify-center gap-2"
+            >
+              View Dated Gallery
+              <ArrowRight className="w-4 h-4 text-amber-300" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto pt-10 border-t border-white/15">
+            <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
+              <span className="text-2xl sm:text-3xl font-serif font-bold text-white block">100%</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Single-Use Cartridges</span>
+            </div>
+            <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
+              <span className="text-2xl sm:text-3xl font-serif font-bold text-amber-300 block">BBD / USD</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Transparent Quotes</span>
+            </div>
+            <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
+              <span className="text-2xl sm:text-3xl font-serif font-bold text-emerald-400 block">Live</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Booking Status Tracker</span>
+            </div>
+            <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
+              <div className="flex items-center justify-center gap-1 text-amber-300">
+                <span className="text-2xl sm:text-3xl font-serif font-bold text-white">5.0</span>
+                <Star className="w-5 h-5 fill-amber-300 text-amber-300" />
+              </div>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Bridgetown Studio</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <StudioExperience />
+      <TattooFooter />
+    </div>
+  );
+}
