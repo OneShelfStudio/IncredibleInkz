@@ -92,10 +92,7 @@ export default function BookingSystem({
 
   const selectedTier = SIZE_TIERS[sizeIndex] || SIZE_TIERS[2];
   const estimatedBbd =
-    prefillPriceBbd && prefillPriceBbd > 0
-      ? prefillPriceBbd
-      : Math.round((selectedTier.minBbd + selectedTier.maxBbd) / 2);
-  const estimatedUsd = Math.round(estimatedBbd * STUDIO_INFO.usdPerBbd);
+    prefillPriceBbd && prefillPriceBbd > 0 ? prefillPriceBbd : 0;
 
   // Canvas helpers
   const getCoords = (e: React.MouseEvent | React.TouchEvent) => {
@@ -264,13 +261,13 @@ export default function BookingSystem({
         {/* Header */}
         <div className="text-center mb-10">
           <span className="text-amber-400 text-xs font-mono font-bold uppercase tracking-widest">
-            Live Studio Scheduling
+            Book Your Tattoo
           </span>
           <h2 className="text-3xl sm:text-5xl font-serif font-bold tracking-tight mt-2">
-            Book or Track Your <span className="text-amber-300 italic font-normal">Session</span>
+            Request or Track Your <span className="text-amber-300 italic font-normal">Session</span>
           </h2>
           <p className="text-neutral-400 text-sm mt-2 max-w-xl mx-auto">
-            Get an instant price estimate, sign your 18+ consent, and lock your slot with our studio artists.
+            Share your idea, preferred size, and placement below. Contact us for your custom quote today.
           </p>
         </div>
 
@@ -358,32 +355,29 @@ export default function BookingSystem({
               </div>
             ) : (
               <form onSubmit={handleBookingSubmit} className="space-y-6">
-                {/* Live Estimate Banner */}
+                {/* Custom Quote Callout */}
                 <div className="p-4 rounded-sm bg-neutral-950 border border-amber-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="p-2.5 rounded-sm bg-amber-400/15 text-amber-300">
                       <DollarSign className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="text-xs font-mono uppercase tracking-wider text-neutral-400">
-                        Estimated Session Quote
+                      <div className="text-sm font-bold text-white">
+                        Contact us for your custom quote today
                       </div>
-                      <div className="text-xl font-bold text-white">
-                        ${selectedTier.minBbd} to ${selectedTier.maxBbd} BBD{' '}
-                        <span className="text-xs font-mono text-neutral-400">
-                          (Approx ${estimatedUsd} USD)
-                        </span>
+                      <div className="text-xs text-neutral-400 mt-0.5">
+                        Every piece is priced based on your size, detail, and placement. We send your exact quote after reviewing your request.
                       </div>
                     </div>
                   </div>
-                  <div className="text-left sm:text-right">
-                    <div className="text-xs font-mono uppercase text-emerald-400">
-                      Deposit to Lock Date: ${selectedTier.depositBbd} BBD
-                    </div>
-                    <div className="text-xs text-neutral-400">
-                      Est. Chair Time: {selectedTier.duration}
-                    </div>
-                  </div>
+                  <a
+                    href={`https://wa.me/${STUDIO_INFO.whatsappDigits}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-sm bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold uppercase tracking-wider whitespace-nowrap self-start sm:self-auto"
+                  >
+                    Ask on WhatsApp
+                  </a>
                 </div>
 
                 {/* Contact Info */}
@@ -568,7 +562,7 @@ export default function BookingSystem({
                       className="mt-1 accent-amber-400 w-4 h-4"
                     />
                     <span className="text-xs text-neutral-300 leading-relaxed">
-                      I confirm I am at least 18 years old, will present valid photo ID at my session, will arrive alone (no extra guests), and understand a ${selectedTier.depositBbd} BBD deposit is required to lock my date and receive private home studio directions.
+                      I confirm I am 18 or older, will bring a valid photo ID, will come alone (no extra guests), and understand a non-refundable deposit is required to lock my date and receive studio directions.
                     </span>
                   </label>
 

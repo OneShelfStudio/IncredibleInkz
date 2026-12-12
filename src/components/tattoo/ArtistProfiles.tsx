@@ -15,9 +15,9 @@ export default function ArtistProfiles() {
     },
     {
       name: 'Partner Artist',
-      role: 'Fine Line / Lettering / Piercing & Custom Pieces',
+      role: 'Fine Line / Lettering / Custom Pieces',
       image: '/instagram/Dfx8LKzsYI2.jpg',
-      bio: 'Specializing in crisp script, delicate single-needle placement, and custom studio commissions alongside our lead artist.',
+      bio: 'Specializing in crisp script, delicate fine-line placement, and custom studio pieces alongside our lead artist.',
     },
   ];
 
@@ -34,7 +34,7 @@ export default function ArtistProfiles() {
               Our <span className="text-amber-300 italic font-normal">Artists</span>
             </h2>
             <p className="text-neutral-300 text-base leading-relaxed mt-3">
-              Operating by appointment from our private home studio in Vauxhall, Christ Church while expanding to a full public storefront soon. Every session starts with custom stencil sizing and hospital-grade single-use cartridges.
+              Operating by appointment from our private home studio in Vauxhall, Christ Church while expanding to a full public storefront soon. Every piece is sized to fit your body cleanly using fresh, sealed needles for every session.
             </p>
           </div>
 
@@ -102,7 +102,7 @@ export default function ArtistProfiles() {
           {[
             'Private home studio now, public storefront opening soon',
             'Exact directions & pin sent after deposit confirmation',
-            'Single-use sterile cartridges opened in front of you',
+            'Fresh, sealed needles opened for every session',
             '18+ only, appointments only, no extra guests allowed',
           ].map((item) => (
             <div

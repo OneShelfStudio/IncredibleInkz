@@ -1,7 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, ExternalLink, Search, X, ArrowUpRight } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Search,
+  X,
+  ArrowUpRight,
+} from 'lucide-react';
 import { GalleryPost, STUDIO_INFO, TATTOO_STYLES } from '@/data/studioData';
 import { INSTAGRAM_GALLERY_SEED } from '@/data/instagramGallery';
 import { InstagramIcon } from '@/components/icons/InstagramIcon';
@@ -27,6 +35,7 @@ export default function PortfolioGrid({ onSelectForBooking }: PortfolioGridProps
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [activePost, setActivePost] = useState<GalleryPost | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     fetch('/api/gallery')
@@ -36,9 +45,7 @@ export default function PortfolioGrid({ onSelectForBooking }: PortfolioGridProps
           setPosts(data.posts);
         }
       })
-      .catch(() => {
-        // Fallback to seed already loaded
-      });
+      .catch(() => {});
   }, []);
 
   const styles = ['All', ...TATTOO_STYLES];
@@ -63,6 +70,16 @@ export default function PortfolioGrid({ onSelectForBooking }: PortfolioGridProps
     });
   }, [posts, selectedStyle, sortOrder, searchQuery]);
 
+  const scrollCarousel = (direction: 'left' | 'right') => {
+    const el = trackRef.current;
+    if (!el) return;
+    const distance = Math.max(320, el.clientWidth * 0.8);
+    el.scrollBy({
+      left: direction === 'left' ? -distance : distance,
+      behavior: 'smooth',
+    });
+  };
+
   const handleBookSimilar = (post: GalleryPost) => {
     setActivePost(null);
     if (onSelectForBooking) {
@@ -73,125 +90,138 @@ export default function PortfolioGrid({ onSelectForBooking }: PortfolioGridProps
   };
 
   return (
-    <section id="portfolio" className="py-20 bg-neutral-950 text-white border-t border-white/10">
+    <section id="portfolio" className="py-16 bg-neutral-950 text-white border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
           <div>
-            <div className="flex items-center gap-2 text-amber-400 text-xs font-mono font-bold uppercase tracking-widest mb-2">
+            <div className="flex items-center gap-2 text-amber-400 text-xs font-mono font-bold uppercase tracking-widest mb-1.5">
               <InstagramIcon className="w-4 h-4" />
-              <span>@{STUDIO_INFO.instagramHandle} Feed Archive</span>
+              <span>@{STUDIO_INFO.instagramHandle} Recent Work ({filteredPosts.length})</span>
             </div>
-            <h2 className="text-3xl sm:text-5xl font-serif font-bold tracking-tight">
-              Dated Studio <span className="text-amber-300 italic font-normal">Gallery</span>
+            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight">
+              Studio <span className="text-amber-300 italic font-normal">Gallery</span>
             </h2>
-            <p className="text-neutral-400 text-sm mt-2 max-w-xl">
-              Browse recent ink by our studio artists with original session dates. Tap any piece to inspect details or book a similar style.
+            <p className="text-neutral-400 text-sm mt-1 max-w-xl">
+              Swipe or use the arrows to browse recent tattoos with post dates. Tap any photo for details.
             </p>
           </div>
 
-          <a
-            href={STUDIO_INFO.instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm border border-white/15 bg-neutral-900 hover:border-amber-400/50 text-xs font-bold uppercase tracking-wider text-neutral-200 transition-colors self-start lg:self-auto"
-          >
-            <InstagramIcon className="w-4 h-4 text-amber-300" />
-            View Full Instagram
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          <div className="flex items-center gap-2.5 self-start lg:self-auto">
+            <button
+              type="button"
+              onClick={() => scrollCarousel('left')}
+              aria-label="Previous photos"
+              className="p-2.5 rounded-sm bg-neutral-900 border border-white/15 hover:border-amber-400 text-white transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollCarousel('right')}
+              aria-label="Next photos"
+              className="p-2.5 rounded-sm bg-neutral-900 border border-white/15 hover:border-amber-400 text-white transition-colors"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <a
+              href={STUDIO_INFO.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm border border-white/15 bg-neutral-900 hover:border-amber-400/50 text-xs font-bold uppercase tracking-wider text-neutral-200 transition-colors"
+            >
+              <InstagramIcon className="w-4 h-4 text-amber-300" />
+              Instagram
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
 
-        {/* Search + Date Sort + Style Filters */}
-        <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center mb-8 p-4 rounded-sm bg-neutral-900/60 border border-white/10">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by piece, placement, or date (e.g. 2026)..."
-              className="w-full pl-9 pr-4 py-2 bg-neutral-950 border border-white/10 rounded-sm text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400"
-            />
+        {/* Compact Controls */}
+        <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center mb-5">
+          <div className="flex flex-wrap gap-1.5">
+            {styles.map((style) => (
+              <button
+                key={style}
+                type="button"
+                onClick={() => setSelectedStyle(style)}
+                className={`px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-wider transition-all ${
+                  selectedStyle === style
+                    ? 'bg-amber-400 text-neutral-950'
+                    : 'bg-neutral-900 text-neutral-400 hover:text-white border border-white/10'
+                }`}
+              >
+                {style}
+              </button>
+            ))}
           </div>
 
-          <div className="flex items-center gap-3">
-            <label htmlFor="gallery-sort" className="text-xs font-mono uppercase tracking-wider text-neutral-400">
-              Sort Date:
-            </label>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 md:w-52">
+              <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search pieces or dates..."
+                className="w-full pl-8 pr-3 py-1.5 bg-neutral-900 border border-white/10 rounded-sm text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-amber-400"
+              />
+            </div>
             <select
-              id="gallery-sort"
+              aria-label="Sort gallery by date"
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
-              className="bg-neutral-950 border border-white/15 rounded-sm px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-amber-400"
+              className="bg-neutral-900 border border-white/15 rounded-sm px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-amber-400"
             >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
             </select>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 mb-8">
-          {styles.map((style) => (
-            <button
-              key={style}
-              type="button"
-              onClick={() => setSelectedStyle(style)}
-              className={`px-3.5 py-2 rounded-sm text-xs font-bold uppercase tracking-wider transition-all ${
-                selectedStyle === style
-                  ? 'bg-amber-400 text-neutral-950'
-                  : 'bg-neutral-900 text-neutral-400 hover:text-white border border-white/10'
-              }`}
-            >
-              {style}
-            </button>
-          ))}
-        </div>
-
-        {/* Grid */}
+        {/* Horizontal Carousel */}
         {filteredPosts.length === 0 ? (
-          <div className="py-16 text-center border border-white/10 rounded-sm bg-neutral-900/40">
+          <div className="py-12 text-center border border-white/10 rounded-sm bg-neutral-900/40">
             <p className="text-neutral-400 text-sm">No gallery pieces match that filter.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            ref={trackRef}
+            className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 scroll-smooth"
+            style={{ scrollbarWidth: 'thin' }}
+          >
             {filteredPosts.map((post) => (
               <div
                 key={post.id}
                 onClick={() => setActivePost(post)}
-                className="group relative rounded-sm overflow-hidden bg-neutral-900 border border-white/10 cursor-pointer hover:border-amber-400/50 transition-all"
+                className="snap-start shrink-0 w-[78%] sm:w-[46%] lg:w-[31.5%] group relative rounded-sm overflow-hidden bg-neutral-900 border border-white/10 cursor-pointer hover:border-amber-400/50 transition-all"
               >
-                <div className="relative h-80 w-full overflow-hidden bg-neutral-950">
+                <div className="relative h-72 w-full overflow-hidden bg-neutral-950">
                   <img
                     src={post.imageUrl}
                     alt={post.title}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/30 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/25 to-transparent" />
 
-                  {/* Date Badge */}
                   <div className="absolute top-3 left-3 px-2.5 py-1 rounded-sm bg-neutral-950/85 border border-white/15 text-[11px] font-mono text-amber-300 flex items-center gap-1.5">
                     <Calendar className="w-3 h-3" />
                     {formatPostDate(post.postedAt)}
                   </div>
 
-                  {/* Style Badge */}
                   <div className="absolute top-3 right-3 px-2.5 py-1 rounded-sm bg-amber-400 text-neutral-950 text-[10px] font-black uppercase tracking-wider">
                     {post.style}
                   </div>
                 </div>
 
-                <div className="p-4 space-y-1.5">
+                <div className="p-3.5 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-bold text-base text-white group-hover:text-amber-300 transition-colors truncate">
+                    <h3 className="font-bold text-sm text-white group-hover:text-amber-300 transition-colors truncate">
                       {post.title}
                     </h3>
                     <ArrowUpRight className="w-4 h-4 text-neutral-500 group-hover:text-amber-300 shrink-0" />
                   </div>
-                  <p className="text-xs text-neutral-400 line-clamp-2">{post.caption}</p>
-                  <div className="pt-1 text-[11px] font-mono text-neutral-500 uppercase">
-                    Placement: {post.placement}
-                  </div>
+                  <p className="text-xs text-neutral-400 line-clamp-1">{post.caption}</p>
                 </div>
               </div>
             ))}
@@ -250,7 +280,7 @@ export default function PortfolioGrid({ onSelectForBooking }: PortfolioGridProps
                   onClick={() => handleBookSimilar(activePost)}
                   className="w-full py-3 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider transition-colors"
                 >
-                  Book a Similar Piece
+                  Request a Similar Piece
                 </button>
                 {activePost.instagramUrl && (
                   <a

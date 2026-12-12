@@ -16,7 +16,7 @@ export default function AftercareStandards() {
           <div className="max-w-2xl mb-10">
             <div className="flex items-center gap-2 text-emerald-400 text-xs font-mono font-bold uppercase tracking-widest mb-2">
               <ShieldCheck className="w-4 h-4" />
-              <span>Hospital-Grade Hygiene & Healing</span>
+              <span>Tattoo Care &amp; Healing</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight">
               Aftercare <span className="text-amber-300 italic font-normal">Timeline</span>

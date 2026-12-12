@@ -45,7 +45,7 @@ export default function HomePage() {
               </span>
             </h1>
             <p className="text-neutral-200 text-base sm:text-xl max-w-2xl mx-auto font-light leading-relaxed">
-              Black and grey realism, sharp lettering, fine line work, and full cover-ups by our Barbados studio artists. View dated pieces from Instagram, estimate your session in BBD, and book online.
+              Black and grey realism, sharp lettering, fine line work, and cover-ups by our Barbados studio artists. Browse our recent work by date and contact us for your custom quote today.
             </p>
           </div>
 
@@ -70,15 +70,15 @@ export default function HomePage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto pt-10 border-t border-white/15">
             <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
               <span className="text-2xl sm:text-3xl font-serif font-bold text-white block">100%</span>
-              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Single-Use Cartridges</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Fresh Sealed Needles</span>
             </div>
             <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
-              <span className="text-2xl sm:text-3xl font-serif font-bold text-amber-300 block">BBD / USD</span>
-              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Transparent Quotes</span>
+              <span className="text-2xl sm:text-3xl font-serif font-bold text-amber-300 block">Custom</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Quotes Tailored to You</span>
             </div>
             <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
-              <span className="text-2xl sm:text-3xl font-serif font-bold text-emerald-400 block">Live</span>
-              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Booking Status Tracker</span>
+              <span className="text-2xl sm:text-3xl font-serif font-bold text-emerald-400 block">Direct</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Online Request &amp; Tracker</span>
             </div>
             <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
               <div className="flex items-center justify-center gap-1 text-amber-300">
