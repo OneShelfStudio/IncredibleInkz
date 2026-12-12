@@ -10,11 +10,23 @@ export default function TattooFooter() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pb-10 border-b border-white/10">
           <div>
-            <h3 className="font-serif font-bold text-xl text-white mb-2">
-              {STUDIO_INFO.name}
-            </h3>
+            <div className="flex items-center gap-3 mb-3">
+              <img
+                src="/logo.jpg"
+                alt="IncredibleInkz Tattoo Studio"
+                className="w-12 h-12 rounded-full object-cover border border-amber-400/50"
+              />
+              <div>
+                <h3 className="font-serif font-bold text-xl text-white leading-none">
+                  {STUDIO_INFO.name}
+                </h3>
+                <span className="text-[11px] font-mono text-amber-400">
+                  Turning your ideas into incredible ink
+                </span>
+              </div>
+            </div>
             <p className="text-sm text-neutral-400 leading-relaxed">
-              Custom tattooing and fine art by our studio artists in Barbados. Built for clean lines, sterile sessions, and bold healing.
+              Custom tattooing and fine art by our studio artists in Barbados. Built for clean lines and bold healing.
             </p>
           </div>
 

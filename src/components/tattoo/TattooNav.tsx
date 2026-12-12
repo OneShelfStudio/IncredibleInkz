@@ -22,15 +22,17 @@ export default function TattooNav() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-9 h-9 rounded-sm bg-amber-400 text-neutral-950 font-black text-sm flex items-center justify-center tracking-tighter">
-            II
-          </div>
+          <img
+            src="/logo.jpg"
+            alt="IncredibleInkz Tattoo Studio Logo"
+            className="w-11 h-11 rounded-sm object-cover border border-amber-400/50 shadow-md"
+          />
           <div>
             <span className="font-serif font-bold text-lg tracking-wide text-white block leading-none">
               {STUDIO_INFO.name}
             </span>
             <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400">
-              Barbados Tattoo Studio
+              Tattoo Studio &bull; Barbados
             </span>
           </div>
         </Link>

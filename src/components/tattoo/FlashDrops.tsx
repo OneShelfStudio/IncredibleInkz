@@ -73,7 +73,7 @@ export default function FlashDrops({ onClaimFlash }: FlashDropsProps) {
                     <div className="absolute top-3 left-3 px-2.5 py-1 rounded-sm bg-neutral-950/90 border border-white/15 text-xs font-mono text-amber-300">
                       {drop.style}
                     </div>
-                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-sm bg-emerald-500 text-neutral-950 text-xs font-black">
+                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-sm bg-red-600 text-white text-xs font-black shadow">
                       ${drop.priceBbd} BBD
                     </div>
                   </div>

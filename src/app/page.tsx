@@ -29,19 +29,25 @@ export default function HomePage() {
             className="w-full h-full object-cover"
           />
         </div>
-        <div className="absolute inset-0 z-0 bg-gradient-to-t from-neutral-950 via-neutral-950/80 to-neutral-950/70" />
+        <div className="absolute inset-0 z-0 bg-gradient-to-t from-black via-black/80 to-red-950/35" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-6">
-          <div className="w-px h-10 bg-amber-400/60 mx-auto" />
+          <div className="flex justify-center">
+            <img
+              src="/logo.jpg"
+              alt="IncredibleInkz Tattoo Studio"
+              className="w-28 h-28 sm:w-36 sm:h-36 rounded-full object-cover border-2 border-amber-400/70 shadow-2xl shadow-red-950/50"
+            />
+          </div>
           <p className="text-xs font-mono font-bold uppercase tracking-[0.22em] text-amber-300">
             {STUDIO_INFO.name} &bull; {STUDIO_INFO.location} &bull; Appointments Only
           </p>
 
           <div className="max-w-4xl mx-auto space-y-4">
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-serif font-bold tracking-tight leading-[1.08]">
-              Permanent Fine Art. <br />
+              Turning Your Ideas <br />
               <span className="text-amber-300 italic font-normal">
-                Built for Clean Healing.
+                Into Incredible Ink.
               </span>
             </h1>
             <p className="text-neutral-200 text-base sm:text-xl max-w-2xl mx-auto font-light leading-relaxed">
@@ -52,7 +58,7 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
             <a
               href="#booking"
-              className="w-full sm:w-auto px-8 py-4 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all flex items-center justify-center gap-2.5"
+              className="w-full sm:w-auto px-8 py-4 rounded-sm bg-gradient-to-r from-red-600 to-amber-500 hover:from-red-500 hover:to-amber-400 text-white font-black text-xs uppercase tracking-[0.2em] shadow-2xl transition-all flex items-center justify-center gap-2.5"
             >
               <Calendar className="w-4 h-4" />
               Book Your Session

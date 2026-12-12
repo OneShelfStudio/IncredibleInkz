@@ -155,7 +155,7 @@ export const AFTERCARE_TIMELINE = [
 export const STUDIO_FAQS = [
   {
     q: 'How do deposits work?',
-    a: 'A deposit locks your appointment date and covers custom drawing prep. It comes directly off the final price of your tattoo.',
+    a: 'A non-refundable deposit (accepted via 1st Pay or arranged directly) locks your appointment date and goes toward the final price of your tattoo.',
   },
   {
     q: 'Can I book a same-week consultation?',

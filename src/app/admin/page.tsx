@@ -341,6 +341,11 @@ export default function AdminDashboardPage() {
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
+            <img
+              src="/logo.jpg"
+              alt="IncredibleInkz"
+              className="w-9 h-9 rounded-full object-cover border border-amber-400/50"
+            />
             <div>
               <h1 className="font-serif font-bold text-lg text-white leading-none">
                 IncredibleInkz Studio Console
