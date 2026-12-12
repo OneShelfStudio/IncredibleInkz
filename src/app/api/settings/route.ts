@@ -51,6 +51,7 @@ export async function POST(request: Request) {
       googleScriptSecret: body.googleScriptSecret,
       privateStudioPinNote: body.privateStudioPinNote,
       blockedDates: Array.isArray(body.blockedDates) ? body.blockedDates : undefined,
+      blockedSlots: body.blockedSlots && typeof body.blockedSlots === 'object' ? body.blockedSlots : undefined,
     });
 
     return NextResponse.json({ success: true, settings: updated });

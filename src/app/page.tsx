@@ -84,7 +84,7 @@ export default function HomePage() {
             </div>
             <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
               <span className="text-2xl sm:text-3xl font-serif font-bold text-emerald-400 block">Direct</span>
-              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Online Request &amp; Tracker</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Online Request Form</span>
             </div>
             <div className="p-4 bg-neutral-950/70 rounded-sm border border-white/10 backdrop-blur-sm">
               <div className="flex items-center justify-center gap-1 text-amber-300">

@@ -67,7 +67,7 @@ export default function TattooFooter() {
                 Flash Drops
               </a>
               <a href="#booking" className="hover:text-white transition-colors">
-                Book or Track Appointment
+                Request an Appointment
               </a>
               <a
                 href={STUDIO_INFO.instagramUrl}

@@ -6,9 +6,11 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   Download,
   DollarSign,
-  ExternalLink,
   Flame,
   Image as ImageIcon,
   Lock,
@@ -17,13 +19,18 @@ import {
   RefreshCw,
   Search,
   Users,
+  X,
 } from 'lucide-react';
 import {
+  ARTIST_OPTIONS,
+  BODY_PLACEMENTS,
   BookingStatus,
   FlashDrop,
   GalleryPost,
+  SIZE_TIERS,
   STUDIO_INFO,
   TATTOO_STYLES,
+  TIME_SLOTS,
   TattooBooking,
 } from '@/data/studioData';
 import { buildGoogleCalendarUrl } from '@/lib/calendarSync';
@@ -47,37 +54,69 @@ const STATUS_BADGE: Record<BookingStatus, string> = {
   no_show: 'bg-neutral-700/40 text-neutral-400 border-neutral-600',
 };
 
+function formatBbdUsd(bbd: number): string {
+  const usd = Math.round(bbd * STUDIO_INFO.usdPerBbd * 100) / 100;
+  const bbdStr = Number.isInteger(bbd) ? String(bbd) : bbd.toFixed(2);
+  const usdStr = Number.isInteger(usd) ? String(usd) : usd.toFixed(2);
+  return `$${bbdStr} BBD ($${usdStr} USD)`;
+}
+
+function shiftDate(dateStr: string, days: number): string {
+  const d = new Date(`${dateStr}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export default function AdminDashboardPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'appointments' | 'gallery' | 'flash' | 'settings'>('appointments');
+  const [activeTab, setActiveTab] = useState<'schedule' | 'appointments' | 'media'>('schedule');
   const [bookings, setBookings] = useState<TattooBooking[]>([]);
   const [ledger, setLedger] = useState<LedgerStats | null>(null);
   const [gallery, setGallery] = useState<GalleryPost[]>([]);
   const [flashDrops, setFlashDrops] = useState<FlashDrop[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Schedule & Email settings state
+  // Full Schedule state
+  const [scheduleDate, setScheduleDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [studioSettings, setStudioSettings] = useState({
     ownerEmail: '',
     googleScriptWebhookUrl: '',
     googleScriptSecret: 'incredibleinkz_mail_2026',
-    privateStudioPinNote: '',
+    privateStudioPinNote:
+      'Vauxhall, Christ Church (Private Home Studio). Directions sent on the morning of your confirmed session.',
     blockedDates: [] as string[],
+    blockedSlots: {} as Record<string, string[]>,
   });
-  const [newBlockedDate, setNewBlockedDate] = useState('');
-  const [settingsMsg, setSettingsMsg] = useState('');
-  const [testEmailTarget, setTestEmailTarget] = useState('');
 
-  // Filters
+  // Appointments filters & detail
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBooking, setSelectedBooking] = useState<TattooBooking | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
   const [quoteDraft, setQuoteDraft] = useState('');
   const [savingUpdate, setSavingUpdate] = useState(false);
+
+  // Manual New Appointment Modal
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [manualSubmitting, setManualSubmitting] = useState(false);
+  const [manualForm, setManualForm] = useState({
+    clientName: '',
+    phone: '',
+    email: '',
+    artist: ARTIST_OPTIONS[0] as string,
+    style: TATTOO_STYLES[0] as string,
+    placement: BODY_PLACEMENTS[0] as string,
+    size: SIZE_TIERS[2].label as string,
+    preferredDate: new Date().toISOString().slice(0, 10),
+    preferredTime: TIME_SLOTS[0] as string,
+    estimatedPriceBbd: '',
+    status: 'confirmed' as BookingStatus,
+    tattooIdea: '',
+  });
 
   // New gallery form
   const [newPost, setNewPost] = useState({
@@ -122,17 +161,18 @@ export default function AdminDashboardPage() {
       if (gData.success) setGallery(gData.posts || []);
       if (fData.success) setFlashDrops(fData.flashDrops || []);
       if (sData.success && sData.settings) {
-        setStudioSettings(sData.settings);
-        if (!testEmailTarget && sData.settings.ownerEmail) {
-          setTestEmailTarget(sData.settings.ownerEmail);
-        }
+        setStudioSettings({
+          ...sData.settings,
+          blockedDates: sData.settings.blockedDates || [],
+          blockedSlots: sData.settings.blockedSlots || {},
+        });
       }
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {
       setLoading(false);
     }
-  }, [testEmailTarget]);
+  }, []);
 
   useEffect(() => {
     if (unlocked) {
@@ -180,7 +220,7 @@ export default function AdminDashboardPage() {
           bookingRef,
           status,
           artistNotes: notesDraft,
-          estimatedPriceBbd: Number(quoteDraft) || undefined,
+          estimatedPriceBbd: Number(quoteDraft) || 0,
         }),
       });
       const data = await res.json();
@@ -193,11 +233,96 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleToggleDayBlock = async (dateStr: string) => {
+    const isBlocked = studioSettings.blockedDates.includes(dateStr);
+    const nextDates = isBlocked
+      ? studioSettings.blockedDates.filter((d) => d !== dateStr)
+      : [...studioSettings.blockedDates, dateStr].sort();
+    const nextSettings = { ...studioSettings, blockedDates: nextDates };
+    setStudioSettings(nextSettings);
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextSettings),
+    });
+  };
+
+  const handleToggleSlotBlock = async (dateStr: string, slot: string) => {
+    const currentDaySlots = studioSettings.blockedSlots?.[dateStr] || [];
+    const isBlocked = currentDaySlots.includes(slot);
+    const nextDaySlots = isBlocked
+      ? currentDaySlots.filter((s) => s !== slot)
+      : [...currentDaySlots, slot];
+
+    const nextBlockedSlots = {
+      ...(studioSettings.blockedSlots || {}),
+      [dateStr]: nextDaySlots,
+    };
+    const nextSettings = { ...studioSettings, blockedSlots: nextBlockedSlots };
+    setStudioSettings(nextSettings);
+    await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextSettings),
+    });
+  };
+
+  const openManualAddForSlot = (dateStr?: string, slot?: string) => {
+    setManualForm((prev) => ({
+      ...prev,
+      preferredDate: dateStr || scheduleDate,
+      preferredTime: slot || TIME_SLOTS[0],
+    }));
+    setShowAddModal(true);
+  };
+
+  const handleManualCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManualSubmitting(true);
+    try {
+      const res = await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...manualForm,
+          estimatedPriceBbd: Number(manualForm.estimatedPriceBbd) || 0,
+          depositBbd: 0,
+          consentSigned: false,
+          artistNotes: 'Added manually in Studio Console.',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setShowAddModal(false);
+        setManualForm({
+          clientName: '',
+          phone: '',
+          email: '',
+          artist: ARTIST_OPTIONS[0],
+          style: TATTOO_STYLES[0],
+          placement: BODY_PLACEMENTS[0],
+          size: SIZE_TIERS[2].label,
+          preferredDate: scheduleDate,
+          preferredTime: TIME_SLOTS[0],
+          estimatedPriceBbd: '',
+          status: 'confirmed',
+          tattooIdea: '',
+        });
+        await loadData();
+      } else {
+        alert(data.error || 'Could not add appointment.');
+      }
+    } finally {
+      setManualSubmitting(false);
+    }
+  };
+
   const handleExportCsv = () => {
     const headers = [
       'BookingRef',
       'ClientName',
       'Phone',
+      'Artist',
       'Style',
       'Placement',
       'PreferredDate',
@@ -206,12 +331,12 @@ export default function AdminDashboardPage() {
       'Status',
       'Billable',
       'PlatformFeeBBD',
-      'CreatedAt',
     ];
     const rows = bookings.map((b) => [
       b.bookingRef,
       `"${b.clientName.replace(/"/g, '""')}"`,
       `"${b.phone}"`,
+      `"${b.artist || 'Any'}"`,
       `"${b.style}"`,
       `"${b.placement}"`,
       b.preferredDate,
@@ -220,7 +345,6 @@ export default function AdminDashboardPage() {
       b.status,
       b.feeBillable ? 'YES' : 'NO',
       b.feeBillable ? b.platformFeeBbd : 0,
-      b.createdAt,
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -282,17 +406,27 @@ export default function AdminDashboardPage() {
     await loadData();
   };
 
+  const dayBookings = useMemo(() => {
+    const active = new Set(['pending', 'consult_scheduled', 'confirmed', 'completed']);
+    return bookings.filter((b) => b.preferredDate === scheduleDate && active.has(b.status));
+  }, [bookings, scheduleDate]);
+
+  const isSelectedDayBlocked = studioSettings.blockedDates.includes(scheduleDate);
+  const blockedDaySlots = studioSettings.blockedSlots?.[scheduleDate] || [];
+
   if (!unlocked) {
     return (
       <div className="min-h-screen bg-neutral-950 text-white flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-neutral-900 border border-white/15 rounded-sm p-8 space-y-6">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-sm bg-amber-400/15 text-amber-300">
-              <Lock className="w-6 h-6" />
-            </div>
+            <img
+              src="/logo.jpg"
+              alt="IncredibleInkz"
+              className="w-12 h-12 rounded-full object-cover border border-amber-400/60"
+            />
             <div>
-              <h1 className="text-xl font-serif font-bold">IncredibleInkz Studio Admin</h1>
-              <p className="text-xs text-neutral-400">Appointment & $2 BBD Billing Tracker</p>
+              <h1 className="text-xl font-serif font-bold">IncredibleInkz Studio</h1>
+              <p className="text-xs text-neutral-400">Schedule &amp; Client Management</p>
             </div>
           </div>
 
@@ -312,9 +446,10 @@ export default function AdminDashboardPage() {
             {pinError && <p className="text-xs text-red-400">{pinError}</p>}
             <button
               type="submit"
-              className="w-full py-3 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider"
+              className="w-full py-3 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2"
             >
-              Unlock Dashboard
+              <Lock className="w-3.5 h-3.5" />
+              Open Studio Console
             </button>
           </form>
 
@@ -333,8 +468,8 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen bg-neutral-950 text-white">
       {/* Top Bar */}
       <header className="border-b border-white/10 bg-neutral-900/70 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <Link
               href="/"
               className="p-2 rounded-sm border border-white/10 text-neutral-300 hover:text-white"
@@ -347,61 +482,37 @@ export default function AdminDashboardPage() {
               className="w-9 h-9 rounded-full object-cover border border-amber-400/50"
             />
             <div>
-              <h1 className="font-serif font-bold text-lg text-white leading-none">
-                IncredibleInkz Studio Console
+              <h1 className="font-serif font-bold text-base sm:text-lg text-white leading-none">
+                IncredibleInkz Studio
               </h1>
               <span className="text-[11px] font-mono text-amber-400">
-                Team Portal &bull; $2.00 BBD / Appointment Tracker
+                Schedule &amp; Booking Console
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openManualAddForSlot()}
+              className="px-3.5 py-2 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              New Appointment
+            </button>
             <button
               type="button"
               onClick={loadData}
               className="px-3 py-2 rounded-sm border border-white/15 bg-neutral-950 text-xs font-semibold text-neutral-200 hover:border-amber-400 flex items-center gap-1.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              <span className="hidden sm:inline">Refresh</span>
             </button>
-            <Link
-              href="/studio"
-              className="px-3 py-2 rounded-sm border border-white/15 bg-neutral-950 text-xs font-semibold text-neutral-200 hover:border-amber-400 flex items-center gap-1.5"
-            >
-              Sanity CMS
-              <ExternalLink className="w-3.5 h-3.5" />
-            </Link>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Foolproof 3-Step Studio Guide */}
-        <div className="p-4 rounded-sm bg-neutral-900/70 border border-white/10 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          <div className="flex items-start gap-2.5">
-            <span className="px-2 py-0.5 rounded-sm bg-amber-400 text-neutral-950 font-black">1</span>
-            <div>
-              <strong className="text-white block">Review New Request</strong>
-              <span className="text-neutral-400">Tap any client on the left to read their idea, placement, and signed 18+ consent.</span>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <span className="px-2 py-0.5 rounded-sm bg-emerald-500 text-neutral-950 font-black">2</span>
-            <div>
-              <strong className="text-white block">Confirm Deposit &amp; Send Pin</strong>
-              <span className="text-neutral-400">Tap Confirm Deposit (auto-emails private directions) or tap WhatsApp Pin to send it yourself.</span>
-            </div>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <span className="px-2 py-0.5 rounded-sm bg-purple-400 text-neutral-950 font-black">3</span>
-            <div>
-              <strong className="text-white block">Mark Completed</strong>
-              <span className="text-neutral-400">After the session, tap Mark Completed. Your $2.00 BBD per appt ledger updates live.</span>
-            </div>
-          </div>
-        </div>
-
         {/* KPI & $2 BBD Ledger Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-sm bg-neutral-900 border border-white/10">
@@ -413,7 +524,7 @@ export default function AdminDashboardPage() {
               {ledger?.totalBookings ?? bookings.length}
             </div>
             <div className="text-xs text-neutral-400 mt-1">
-              {ledger?.pendingCount ?? 0} pending review
+              {ledger?.pendingCount ?? 0} waiting for review
             </div>
           </div>
 
@@ -434,13 +545,13 @@ export default function AdminDashboardPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-mono uppercase text-amber-300">
                 <DollarSign className="w-4 h-4" />
-                <span>Platform Billing Ledger ($2.00 BBD / Appt)</span>
+                <span>Booking Fee ($2 BBD / $1 USD per Appt)</span>
               </div>
-              <div className="text-3xl font-bold text-white mt-2">
-                ${(ledger?.totalFeeDueBbd ?? 0).toFixed(2)} BBD
+              <div className="text-2xl sm:text-3xl font-bold text-white mt-2">
+                {formatBbdUsd(ledger?.totalFeeDueBbd ?? 0)}
               </div>
               <div className="text-xs text-neutral-400 mt-1">
-                {ledger?.billableCount ?? 0} billable appointments x ${STUDIO_INFO.perApptFeeBbd}.00 BBD
+                {ledger?.billableCount ?? 0} confirmed/completed appointments
               </div>
             </div>
             <button
@@ -458,6 +569,18 @@ export default function AdminDashboardPage() {
         <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
           <button
             type="button"
+            onClick={() => setActiveTab('schedule')}
+            className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
+              activeTab === 'schedule'
+                ? 'bg-amber-400 text-neutral-950'
+                : 'bg-neutral-900 text-neutral-300 border border-white/10'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            Full Schedule
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('appointments')}
             className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
               activeTab === 'appointments'
@@ -466,47 +589,165 @@ export default function AdminDashboardPage() {
             }`}
           >
             <Calendar className="w-4 h-4" />
-            Appointments ({bookings.length})
+            All Appointments ({bookings.length})
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('gallery')}
+            onClick={() => setActiveTab('media')}
             className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
-              activeTab === 'gallery'
+              activeTab === 'media'
                 ? 'bg-amber-400 text-neutral-950'
                 : 'bg-neutral-900 text-neutral-300 border border-white/10'
             }`}
           >
             <ImageIcon className="w-4 h-4" />
-            Gallery ({gallery.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('flash')}
-            className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
-              activeTab === 'flash'
-                ? 'bg-amber-400 text-neutral-950'
-                : 'bg-neutral-900 text-neutral-300 border border-white/10'
-            }`}
-          >
-            <Flame className="w-4 h-4" />
-            Flash Drops ({flashDrops.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
-              activeTab === 'settings'
-                ? 'bg-amber-400 text-neutral-950'
-                : 'bg-neutral-900 text-neutral-300 border border-white/10'
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            Schedule &amp; Email
+            Gallery &amp; Flash
           </button>
         </div>
 
-        {/* TAB 1: APPOINTMENTS */}
+        {/* TAB 1: FULL DAILY SCHEDULE */}
+        {activeTab === 'schedule' && (
+          <div className="space-y-6">
+            <div className="p-4 rounded-sm bg-neutral-900 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setScheduleDate(shiftDate(scheduleDate, -1))}
+                  className="p-2 rounded-sm bg-neutral-950 border border-white/15 hover:border-amber-400"
+                  aria-label="Previous day"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <input
+                  type="date"
+                  value={scheduleDate}
+                  onChange={(e) => setScheduleDate(e.target.value)}
+                  className="px-3.5 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm font-bold text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setScheduleDate(shiftDate(scheduleDate, 1))}
+                  className="p-2 rounded-sm bg-neutral-950 border border-white/15 hover:border-amber-400"
+                  aria-label="Next day"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleToggleDayBlock(scheduleDate)}
+                  className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider border ${
+                    isSelectedDayBlocked
+                      ? 'bg-red-500/20 border-red-500/40 text-red-300'
+                      : 'bg-neutral-950 border-white/15 text-neutral-300 hover:border-amber-400'
+                  }`}
+                >
+                  {isSelectedDayBlocked ? 'Day Blocked (Click to Open)' : 'Block Whole Day'}
+                </button>
+              </div>
+            </div>
+
+            {isSelectedDayBlocked && (
+              <div className="p-4 rounded-sm bg-red-500/10 border border-red-500/30 text-sm text-red-300">
+                {scheduleDate} is marked closed. Clients cannot book online for this date.
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {TIME_SLOTS.map((slot) => {
+                const bookingInSlot = dayBookings.find((b) => b.preferredTime === slot);
+                const isSlotBlocked = blockedDaySlots.includes(slot);
+
+                return (
+                  <div
+                    key={slot}
+                    className={`p-5 rounded-sm border flex flex-col justify-between gap-4 ${
+                      bookingInSlot
+                        ? 'bg-neutral-900 border-emerald-500/40'
+                        : isSlotBlocked
+                          ? 'bg-neutral-900/40 border-red-500/30'
+                          : 'bg-neutral-900/70 border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-base font-bold text-amber-300">
+                        {slot}
+                      </span>
+                      {bookingInSlot ? (
+                        <span
+                          className={`px-2 py-0.5 rounded-sm text-[10px] font-mono uppercase border ${
+                            STATUS_BADGE[bookingInSlot.status]
+                          }`}
+                        >
+                          {bookingInSlot.status.replace('_', ' ')}
+                        </span>
+                      ) : isSlotBlocked ? (
+                        <span className="px-2 py-0.5 rounded-sm text-[10px] font-mono uppercase bg-red-500/15 text-red-300 border border-red-500/30">
+                          Blocked
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-sm text-[10px] font-mono uppercase bg-neutral-800 text-neutral-300">
+                          Open Slot
+                        </span>
+                      )}
+                    </div>
+
+                    {bookingInSlot ? (
+                      <div className="space-y-1.5">
+                        <div className="font-bold text-white text-lg">
+                          {bookingInSlot.clientName}
+                        </div>
+                        <div className="text-xs text-neutral-300">
+                          {bookingInSlot.style} / {bookingInSlot.placement}
+                        </div>
+                        <div className="text-xs text-neutral-400">
+                          {bookingInSlot.phone}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openBookingDetail(bookingInSlot);
+                            setActiveTab('appointments');
+                          }}
+                          className="mt-2 w-full py-2 rounded-sm bg-neutral-950 border border-white/15 hover:border-amber-400 text-xs font-bold uppercase text-white"
+                        >
+                          Manage Booking
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2 pt-2">
+                        {!isSlotBlocked && (
+                          <button
+                            type="button"
+                            onClick={() => openManualAddForSlot(scheduleDate, slot)}
+                            className="flex-1 py-2.5 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider"
+                          >
+                            + Book Client
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSlotBlock(scheduleDate, slot)}
+                          className={`px-3 py-2.5 rounded-sm text-xs font-bold uppercase border ${
+                            isSlotBlocked
+                              ? 'w-full bg-neutral-950 border-white/20 text-white hover:border-amber-400'
+                              : 'bg-neutral-950 border-white/15 text-neutral-400 hover:text-red-300'
+                          }`}
+                        >
+                          {isSlotBlocked ? 'Unblock Slot' : 'Block'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: APPOINTMENTS LIST */}
         {activeTab === 'appointments' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7 space-y-4">
@@ -517,7 +758,7 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search client, phone, or INC-XXXX..."
+                    placeholder="Search client name or phone..."
                     className="w-full pl-9 pr-3 py-2.5 rounded-sm bg-neutral-900 border border-white/10 text-sm text-white focus:outline-none focus:border-amber-400"
                   />
                 </div>
@@ -529,8 +770,8 @@ export default function AdminDashboardPage() {
                   <option value="all">All Statuses</option>
                   <option value="pending">Pending</option>
                   <option value="consult_scheduled">Consult Scheduled</option>
-                  <option value="confirmed">Confirmed ($2 Fee)</option>
-                  <option value="completed">Completed ($2 Fee)</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
               </div>
@@ -559,11 +800,6 @@ export default function AdminDashboardPage() {
                           >
                             {b.status.replace('_', ' ')}
                           </span>
-                          {b.feeBillable && (
-                            <span className="px-2 py-0.5 rounded-sm text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                              +$2 BBD
-                            </span>
-                          )}
                         </div>
                         <h3 className="font-bold text-white mt-1">{b.clientName}</h3>
                         <p className="text-xs text-neutral-400">
@@ -571,8 +807,8 @@ export default function AdminDashboardPage() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-white">
-                          ${b.estimatedPriceBbd} BBD
+                        <div className="text-xs font-bold text-white">
+                          {b.estimatedPriceBbd > 0 ? formatBbdUsd(b.estimatedPriceBbd) : 'Quote Pending'}
                         </div>
                         <div className="text-[11px] text-neutral-500">{b.phone}</div>
                       </div>
@@ -623,7 +859,7 @@ export default function AdminDashboardPage() {
                   <div className="space-y-2 text-sm">
                     <div>
                       <span className="text-xs font-mono uppercase text-neutral-400 block">
-                        Concept
+                        Idea / Notes
                       </span>
                       <p className="text-neutral-200 mt-0.5">{selectedBooking.tattooIdea}</p>
                     </div>
@@ -646,7 +882,7 @@ export default function AdminDashboardPage() {
                   {selectedBooking.consentSignatureDataUrl && (
                     <div className="p-3 rounded-sm bg-neutral-950 border border-white/10">
                       <span className="text-[11px] font-mono uppercase text-emerald-400 block mb-1">
-                        Signed 18+ Consent Waiver
+                        Signed 18+ Agreement
                       </span>
                       <img
                         src={selectedBooking.consentSignatureDataUrl}
@@ -656,31 +892,21 @@ export default function AdminDashboardPage() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                        Quote (BBD)
-                      </label>
-                      <input
-                        type="number"
-                        value={quoteDraft}
-                        onChange={(e) => setQuoteDraft(e.target.value)}
-                        className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                        Billable Status
-                      </label>
-                      <div className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/10 text-xs font-mono text-neutral-300">
-                        {selectedBooking.feeBillable ? '$2.00 BBD Applied' : 'Not Billed Yet'}
-                      </div>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                      Quoted Price (BBD) {Number(quoteDraft) > 0 && `= ${formatBbdUsd(Number(quoteDraft))}`}
+                    </label>
+                    <input
+                      type="number"
+                      value={quoteDraft}
+                      onChange={(e) => setQuoteDraft(e.target.value)}
+                      className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                      Artist Notes
+                      Studio Notes
                     </label>
                     <textarea
                       rows={2}
@@ -727,391 +953,341 @@ export default function AdminDashboardPage() {
                 </div>
               ) : (
                 <div className="p-10 rounded-sm bg-neutral-900/40 border border-white/10 text-center text-sm text-neutral-400">
-                  Select an appointment on the left to review details, view consent signature, or update status.
+                  Tap an appointment on the left to view details, set a quote, or confirm.
                 </div>
               )}
             </div>
           </div>
         )}
 
-        {/* TAB 2: GALLERY MANAGER */}
-        {activeTab === 'gallery' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <form
-              onSubmit={handleAddGalleryPost}
-              className="lg:col-span-4 p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4 h-fit"
-            >
-              <h3 className="font-bold text-base flex items-center gap-2">
-                <Plus className="w-4 h-4 text-amber-400" />
-                Add Dated Gallery Piece
-              </h3>
-              <input
-                type="text"
-                required
-                placeholder="Piece Title"
-                value={newPost.title}
-                onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={newPost.style}
-                  onChange={(e) => setNewPost({ ...newPost, style: e.target.value })}
-                  className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-                >
-                  {TATTOO_STYLES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="date"
-                  value={newPost.postedAt}
-                  onChange={(e) => setNewPost({ ...newPost, postedAt: e.target.value })}
-                  className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-                />
-              </div>
-              <input
-                type="text"
-                placeholder="Placement (e.g. Forearm)"
-                value={newPost.placement}
-                onChange={(e) => setNewPost({ ...newPost, placement: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Image URL or /instagram/filename.jpg"
-                value={newPost.imageUrl}
-                onChange={(e) => setNewPost({ ...newPost, imageUrl: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <textarea
-                rows={2}
-                placeholder="Caption / Notes"
-                value={newPost.caption}
-                onChange={(e) => setNewPost({ ...newPost, caption: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-sm bg-amber-400 text-neutral-950 text-xs font-black uppercase tracking-wider"
+        {/* TAB 3: GALLERY & FLASH */}
+        {activeTab === 'media' && (
+          <div className="space-y-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleAddGalleryPost}
+                className="lg:col-span-4 p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4 h-fit"
               >
-                Publish to Gallery
-              </button>
-            </form>
-
-            <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {gallery.map((post) => (
-                <div
-                  key={post.id}
-                  className="rounded-sm bg-neutral-900 border border-white/10 overflow-hidden"
-                >
-                  <img
-                    src={post.imageUrl}
-                    alt={post.title}
-                    className="w-full h-44 object-cover"
-                  />
-                  <div className="p-3">
-                    <div className="text-[11px] font-mono text-amber-300">{post.postedAt}</div>
-                    <div className="text-sm font-bold text-white truncate">{post.title}</div>
-                    <div className="text-xs text-neutral-400">{post.style}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: FLASH DROPS */}
-        {activeTab === 'flash' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <form
-              onSubmit={handleAddFlash}
-              className="lg:col-span-4 p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4 h-fit"
-            >
-              <h3 className="font-bold text-base flex items-center gap-2">
-                <Plus className="w-4 h-4 text-amber-400" />
-                Create Flash Drop
-              </h3>
-              <input
-                type="text"
-                required
-                placeholder="Flash Title"
-                value={newFlash.title}
-                onChange={(e) => setNewFlash({ ...newFlash, title: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  required
-                  placeholder="Price BBD"
-                  value={newFlash.priceBbd}
-                  onChange={(e) => setNewFlash({ ...newFlash, priceBbd: e.target.value })}
-                  className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-                />
-                <input
-                  type="number"
-                  required
-                  placeholder="Total Spots"
-                  value={newFlash.spotsTotal}
-                  onChange={(e) => setNewFlash({ ...newFlash, spotsTotal: e.target.value })}
-                  className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-                />
-              </div>
-              <input
-                type="text"
-                placeholder="Size (e.g. 3 in)"
-                value={newFlash.size}
-                onChange={(e) => setNewFlash({ ...newFlash, size: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Image URL"
-                value={newFlash.imageUrl}
-                onChange={(e) => setNewFlash({ ...newFlash, imageUrl: e.target.value })}
-                className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
-              />
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-sm bg-amber-400 text-neutral-950 text-xs font-black uppercase tracking-wider"
-              >
-                Add Flash Drop
-              </button>
-            </form>
-
-            <div className="lg:col-span-8 space-y-3">
-              {flashDrops.map((drop) => (
-                <div
-                  key={drop.id}
-                  className="p-4 rounded-sm bg-neutral-900 border border-white/10 flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="font-bold text-white">{drop.title}</div>
-                    <div className="text-xs text-neutral-400 font-mono">
-                      ${drop.priceBbd} BBD • {drop.size} • {drop.spotsClaimed}/{drop.spotsTotal} claimed
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleFlash(drop.id, !drop.active)}
-                    className={`px-3.5 py-2 rounded-sm text-xs font-bold uppercase ${
-                      drop.active
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-neutral-800 text-neutral-400 border border-white/10'
-                    }`}
-                  >
-                    {drop.active ? 'Active' : 'Paused'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SCHEDULE & EMAIL AUTOMATION */}
-        {activeTab === 'settings' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-5">
-              <h3 className="text-lg font-bold text-white">
-                Email Automation &amp; Private Studio Pin
-              </h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                Exact home studio directions are kept off the public website and emailed automatically only when you mark a booking as Confirmed.
-              </p>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                    Kyle&apos;s Notification Email
-                  </label>
-                  <input
-                    type="email"
-                    value={studioSettings.ownerEmail}
-                    onChange={(e) =>
-                      setStudioSettings({ ...studioSettings, ownerEmail: e.target.value })
-                    }
-                    placeholder="kyle@example.com"
-                    className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                    Private Home Studio Pin / Arrival Note (Sent on Confirmation)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={studioSettings.privateStudioPinNote}
-                    onChange={(e) =>
-                      setStudioSettings({
-                        ...studioSettings,
-                        privateStudioPinNote: e.target.value,
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                    Google Apps Script Gmail Relay URL (Same setup as RidgeCars)
-                  </label>
-                  <input
-                    type="url"
-                    value={studioSettings.googleScriptWebhookUrl}
-                    onChange={(e) =>
-                      setStudioSettings({
-                        ...studioSettings,
-                        googleScriptWebhookUrl: e.target.value,
-                      })
-                    }
-                    placeholder="https://script.google.com/macros/s/.../exec"
-                    className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setSettingsMsg('Saving...');
-                      const res = await fetch('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(studioSettings),
-                      });
-                      setSettingsMsg(res.ok ? 'Settings saved.' : 'Save failed.');
-                    }}
-                    className="px-5 py-2.5 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider"
-                  >
-                    Save Settings
-                  </button>
-
-                  <input
-                    type="email"
-                    value={testEmailTarget}
-                    onChange={(e) => setTestEmailTarget(e.target.value)}
-                    placeholder="Test email recipient"
-                    className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-xs text-white"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setSettingsMsg('Sending test email...');
-                      const res = await fetch('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'test_email', to: testEmailTarget }),
-                      });
-                      const data = await res.json();
-                      setSettingsMsg(
-                        data.success
-                          ? `Test email sent via ${data.provider}.`
-                          : data.error || 'Email not configured yet.'
-                      );
-                    }}
-                    className="px-4 py-2.5 rounded-sm border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-bold uppercase tracking-wider"
-                  >
-                    Send Test Email
-                  </button>
-                </div>
-
-                {settingsMsg && (
-                  <p className="text-xs font-mono text-amber-300">{settingsMsg}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 space-y-6">
-              <div className="p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4">
-                <h3 className="text-base font-bold text-white">
-                  Phone &amp; Google Calendar Sync (.ics)
+                <h3 className="font-bold text-base flex items-center gap-2">
+                  <Plus className="w-4 h-4 text-amber-400" />
+                  Add Gallery Photo
                 </h3>
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  Subscribe to this URL in Google Calendar or Apple Calendar so every new tattoo appointment appears on your phone automatically.
-                </p>
-                <div className="p-3 rounded-sm bg-neutral-950 border border-white/15 font-mono text-xs text-amber-300 break-all">
-                  {typeof window !== 'undefined'
-                    ? `${window.location.origin}/api/calendar/feed?key=1830`
-                    : '/api/calendar/feed?key=1830'}
-                </div>
-                <a
-                  href="/api/calendar/feed?key=1830"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-neutral-950 border border-white/15 hover:border-amber-400 text-xs font-bold uppercase text-white"
-                >
-                  <Download className="w-3.5 h-3.5 text-amber-300" />
-                  Download .ics Calendar File
-                </a>
-              </div>
-
-              <div className="p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4">
-                <h3 className="text-base font-bold text-white">
-                  Blocked Dates / Days Off
-                </h3>
-                <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Piece Title"
+                  value={newPost.title}
+                  onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={newPost.style}
+                    onChange={(e) => setNewPost({ ...newPost, style: e.target.value })}
+                    className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                  >
+                    {TATTOO_STYLES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="date"
-                    value={newBlockedDate}
-                    onChange={(e) => setNewBlockedDate(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                    value={newPost.postedAt}
+                    onChange={(e) => setNewPost({ ...newPost, postedAt: e.target.value })}
+                    className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
                   />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!newBlockedDate) return;
-                      const nextDates = Array.from(
-                        new Set([...studioSettings.blockedDates, newBlockedDate])
-                      ).sort();
-                      const next = { ...studioSettings, blockedDates: nextDates };
-                      setStudioSettings(next);
-                      setNewBlockedDate('');
-                      await fetch('/api/settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(next),
-                      });
-                    }}
-                    className="px-4 py-2 rounded-sm bg-amber-400 text-neutral-950 text-xs font-black uppercase"
-                  >
-                    Block Day
-                  </button>
                 </div>
+                <input
+                  type="text"
+                  required
+                  placeholder="Photo link or /instagram/photo.jpg"
+                  value={newPost.imageUrl}
+                  onChange={(e) => setNewPost({ ...newPost, imageUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Caption"
+                  value={newPost.caption}
+                  onChange={(e) => setNewPost({ ...newPost, caption: e.target.value })}
+                  className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-sm bg-amber-400 text-neutral-950 text-xs font-black uppercase tracking-wider"
+                >
+                  Add to Gallery
+                </button>
+              </form>
 
-                <div className="flex flex-wrap gap-2">
-                  {studioSettings.blockedDates.length === 0 ? (
-                    <span className="text-xs text-neutral-500">No blocked dates set.</span>
-                  ) : (
-                    studioSettings.blockedDates.map((d) => (
+              <div className="lg:col-span-8 space-y-6">
+                <form
+                  onSubmit={handleAddFlash}
+                  className="p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4"
+                >
+                  <h3 className="font-bold text-base flex items-center gap-2">
+                    <Flame className="w-4 h-4 text-amber-400" />
+                    Add Flash Special
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Flash Title"
+                      value={newFlash.title}
+                      onChange={(e) => setNewFlash({ ...newFlash, title: e.target.value })}
+                      className="sm:col-span-2 px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                    />
+                    <input
+                      type="number"
+                      required
+                      placeholder="Price (BBD)"
+                      value={newFlash.priceBbd}
+                      onChange={(e) => setNewFlash({ ...newFlash, priceBbd: e.target.value })}
+                      className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                    />
+                    <input
+                      type="number"
+                      required
+                      placeholder="Spots"
+                      value={newFlash.spotsTotal}
+                      onChange={(e) => setNewFlash({ ...newFlash, spotsTotal: e.target.value })}
+                      className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-sm bg-amber-400 text-neutral-950 text-xs font-black uppercase tracking-wider"
+                  >
+                    Publish Flash Drop
+                  </button>
+                </form>
+
+                <div className="space-y-2.5">
+                  {flashDrops.map((drop) => (
+                    <div
+                      key={drop.id}
+                      className="p-4 rounded-sm bg-neutral-900 border border-white/10 flex items-center justify-between gap-4"
+                    >
+                      <div>
+                        <div className="font-bold text-white">{drop.title}</div>
+                        <div className="text-xs text-neutral-400 font-mono">
+                          {formatBbdUsd(drop.priceBbd)} &bull; {drop.size} &bull; {drop.spotsClaimed}/{drop.spotsTotal} claimed
+                        </div>
+                      </div>
                       <button
-                        key={d}
                         type="button"
-                        onClick={async () => {
-                          const nextDates = studioSettings.blockedDates.filter((x) => x !== d);
-                          const next = { ...studioSettings, blockedDates: nextDates };
-                          setStudioSettings(next);
-                          await fetch('/api/settings', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(next),
-                          });
-                        }}
-                        className="px-2.5 py-1 rounded-sm bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-mono"
+                        onClick={() => handleToggleFlash(drop.id, !drop.active)}
+                        className={`px-3.5 py-2 rounded-sm text-xs font-bold uppercase ${
+                          drop.active
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-neutral-800 text-neutral-400 border border-white/10'
+                        }`}
                       >
-                        {d} x
+                        {drop.active ? 'Active' : 'Paused'}
                       </button>
-                    ))
-                  )}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* MANUAL NEW APPOINTMENT MODAL */}
+      {showAddModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowAddModal(false)}
+        >
+          <div
+            className="bg-neutral-900 border border-white/15 rounded-sm max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="text-lg font-serif font-bold text-white">
+                Add Manual Appointment
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(false)}
+                className="p-1.5 rounded-sm bg-neutral-800 text-neutral-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleManualCreate} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Client Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={manualForm.clientName}
+                    onChange={(e) => setManualForm({ ...manualForm, clientName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Phone / WhatsApp *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={manualForm.phone}
+                    onChange={(e) => setManualForm({ ...manualForm, phone: e.target.value })}
+                    placeholder="+1 (246)..."
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={manualForm.preferredDate}
+                    onChange={(e) => setManualForm({ ...manualForm, preferredDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Time Slot *
+                  </label>
+                  <select
+                    value={manualForm.preferredTime}
+                    onChange={(e) => setManualForm({ ...manualForm, preferredTime: e.target.value })}
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  >
+                    {TIME_SLOTS.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Artist
+                  </label>
+                  <select
+                    value={manualForm.artist}
+                    onChange={(e) => setManualForm({ ...manualForm, artist: e.target.value })}
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  >
+                    {ARTIST_OPTIONS.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Style
+                  </label>
+                  <select
+                    value={manualForm.style}
+                    onChange={(e) => setManualForm({ ...manualForm, style: e.target.value })}
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  >
+                    {TATTOO_STYLES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Placement
+                  </label>
+                  <select
+                    value={manualForm.placement}
+                    onChange={(e) => setManualForm({ ...manualForm, placement: e.target.value })}
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  >
+                    {BODY_PLACEMENTS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Quoted Price (BBD)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 250"
+                    value={manualForm.estimatedPriceBbd}
+                    onChange={(e) =>
+                      setManualForm({ ...manualForm, estimatedPriceBbd: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Initial Status
+                  </label>
+                  <select
+                    value={manualForm.status}
+                    onChange={(e) =>
+                      setManualForm({ ...manualForm, status: e.target.value as BookingStatus })
+                    }
+                    className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  >
+                    <option value="confirmed">Confirmed</option>
+                    <option value="pending">Pending</option>
+                    <option value="consult_scheduled">Consult Scheduled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                  Tattoo Idea / Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={manualForm.tattooIdea}
+                  onChange={(e) => setManualForm({ ...manualForm, tattooIdea: e.target.value })}
+                  placeholder="Details of the piece..."
+                  className="w-full px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={manualSubmitting}
+                className="w-full py-3 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider"
+              >
+                {manualSubmitting ? 'Saving...' : 'Save Appointment'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

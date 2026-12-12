@@ -72,6 +72,8 @@ export async function POST(request: Request) {
       consentSigned,
       consentName,
       consentSignatureDataUrl,
+      status,
+      artistNotes,
     } = body;
 
     if (!clientName || !phone) {
@@ -114,7 +116,8 @@ export async function POST(request: Request) {
       consentSigned: Boolean(consentSigned),
       consentName: consentName || clientName,
       consentSignatureDataUrl: consentSignatureDataUrl || '',
-      artistNotes: 'Submitted via IncredibleInkz booking portal.',
+      status: status || 'pending',
+      artistNotes: artistNotes || 'Submitted via IncredibleInkz booking portal.',
     });
 
     // Fire email notifications (non-blocking if unconfigured)

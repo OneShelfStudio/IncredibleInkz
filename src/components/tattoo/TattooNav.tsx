@@ -14,7 +14,7 @@ export default function TattooNav() {
     { label: 'Flash Drops', href: '#flash' },
     { label: 'Artists', href: '#artists' },
     { label: 'Aftercare & FAQ', href: '#aftercare' },
-    { label: 'Book / Track', href: '#booking' },
+    { label: 'Request Session', href: '#booking' },
   ];
 
   return (

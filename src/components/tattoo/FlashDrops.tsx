@@ -74,7 +74,7 @@ export default function FlashDrops({ onClaimFlash }: FlashDropsProps) {
                       {drop.style}
                     </div>
                     <div className="absolute top-3 right-3 px-2.5 py-1 rounded-sm bg-red-600 text-white text-xs font-black shadow">
-                      ${drop.priceBbd} BBD
+                      ${drop.priceBbd} BBD (${usdPrice} USD)
                     </div>
                   </div>
 
@@ -82,7 +82,7 @@ export default function FlashDrops({ onClaimFlash }: FlashDropsProps) {
                     <h3 className="text-lg font-bold text-white">{drop.title}</h3>
                     <div className="flex items-center justify-between text-xs text-neutral-400 font-mono">
                       <span>Size: {drop.size}</span>
-                      <span>Approx ${usdPrice} USD</span>
+                      <span>${drop.priceBbd} BBD (${usdPrice} USD)</span>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-amber-300">
                       <Clock className="w-3.5 h-3.5" />

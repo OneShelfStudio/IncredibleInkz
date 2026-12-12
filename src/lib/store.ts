@@ -18,6 +18,7 @@ export interface StudioSettingsConfig {
   googleScriptSecret: string;
   privateStudioPinNote: string;
   blockedDates: string[];
+  blockedSlots?: Record<string, string[]>;
 }
 
 interface LocalDatabase {
@@ -34,6 +35,7 @@ const DEFAULT_SETTINGS: StudioSettingsConfig = {
   privateStudioPinNote:
     'Vauxhall, Christ Church (Private Home Studio). Exact Google Maps pin and gate instructions are shared via WhatsApp (+1 246 830-1830) on the morning of your confirmed session.',
   blockedDates: [],
+  blockedSlots: {},
 };
 
 const DB_PATH = path.join(process.cwd(), 'data', 'incredibleinkz-db.json');
@@ -108,15 +110,19 @@ export async function findBooking(query: string): Promise<TattooBooking | null> 
 }
 
 export async function createBooking(
-  input: Omit<TattooBooking, 'bookingRef' | 'status' | 'platformFeeBbd' | 'feeBillable' | 'createdAt'>
+  input: Omit<TattooBooking, 'bookingRef' | 'status' | 'platformFeeBbd' | 'feeBillable' | 'createdAt'> & {
+    status?: BookingStatus;
+  }
 ): Promise<TattooBooking> {
   const randomNum = Math.floor(1000 + Math.random() * 9000);
+  const initialStatus: BookingStatus = input.status || 'pending';
+  const feeBillable = initialStatus === 'confirmed' || initialStatus === 'completed';
   const booking: TattooBooking = {
     ...input,
     bookingRef: `INC-${randomNum}`,
-    status: 'pending',
+    status: initialStatus,
     platformFeeBbd: STUDIO_INFO.perApptFeeBbd,
-    feeBillable: false,
+    feeBillable,
     createdAt: new Date().toISOString(),
   };
 
@@ -305,6 +311,7 @@ export async function getStudioSettings(): Promise<StudioSettingsConfig> {
           blockedDates: Array.isArray(doc.blockedDates)
             ? doc.blockedDates
             : DEFAULT_SETTINGS.blockedDates,
+          blockedSlots: doc.blockedSlots ?? DEFAULT_SETTINGS.blockedSlots,
         };
       }
     } catch (err) {
@@ -347,10 +354,13 @@ export async function getBookedSlotsForDate(dateStr: string): Promise<{
   ]);
 
   const isBlockedDay = settings.blockedDates.includes(dateStr);
+  const manuallyBlockedSlots = settings.blockedSlots?.[dateStr] || [];
   const activeStatuses = new Set(['pending', 'consult_scheduled', 'confirmed']);
   const bookedTimes = bookings
     .filter((b) => b.preferredDate === dateStr && activeStatuses.has(b.status))
     .map((b) => b.preferredTime);
 
-  return { isBlockedDay, bookedTimes };
+  const unavailableTimes = Array.from(new Set([...bookedTimes, ...manuallyBlockedSlots]));
+
+  return { isBlockedDay, bookedTimes: unavailableTimes };
 }
