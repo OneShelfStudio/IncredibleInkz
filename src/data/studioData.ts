@@ -12,6 +12,7 @@ export interface TattooBooking {
   clientName: string;
   phone: string;
   email?: string;
+  artist?: string;
   style: string;
   placement: string;
   size: string;
@@ -57,7 +58,7 @@ export interface FlashDrop {
 
 export const STUDIO_INFO = {
   name: 'IncredibleInkz',
-  artist: 'Kyle Hackett',
+  artist: 'IncredibleInkz Artists',
   whatsappDisplay: '+1 (246) 830-1830',
   whatsappDigits: '12468301830',
   instagramHandle: 'incredibleinkz',
@@ -67,6 +68,12 @@ export const STUDIO_INFO = {
   perApptFeeBbd: 2,
   usdPerBbd: 0.5,
 };
+
+export const ARTIST_OPTIONS = [
+  'Any Available Artist',
+  'Lead Artist (Founder)',
+  'Partner Artist',
+] as const;
 
 export const TATTOO_STYLES = [
   'Black & Grey',
@@ -167,37 +174,37 @@ export const STUDIO_FAQS = [
 export const SEED_FLASH_DROPS: FlashDrop[] = [
   {
     id: 'flash-1',
-    title: 'Bajan Trident & Wave Micro Piece',
+    title: 'Bajan 246 Fine Line Piece',
     style: 'Fine Line',
     size: '2.5 in',
     priceBbd: 160,
     spotsTotal: 4,
     spotsClaimed: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1611501275019-9b5cda994e8d?auto=format&fit=crop&w=800&q=80',
+    imageUrl: '/instagram/Dfx8LKzsYI2.jpg',
     active: true,
     expiresAt: '2026-12-31',
   },
   {
     id: 'flash-2',
-    title: 'Black & Grey Rose Dagger',
+    title: 'Black & Grey Realism Study',
     style: 'Black & Grey',
     size: '4.5 in',
     priceBbd: 260,
     spotsTotal: 2,
     spotsClaimed: 1,
-    imageUrl: 'https://images.unsplash.com/photo-1598371839696-5c5bb00bdc28?auto=format&fit=crop&w=800&q=80',
+    imageUrl: '/instagram/DgTanLCs4jo.jpg',
     active: true,
     expiresAt: '2026-12-31',
   },
   {
     id: 'flash-3',
-    title: 'Chicano Script Custom Word',
+    title: 'Custom Script Lettering',
     style: 'Lettering',
     size: 'Up to 5 in',
     priceBbd: 200,
     spotsTotal: 5,
     spotsClaimed: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1568515045052-f9a854d70bfd?auto=format&fit=crop&w=800&q=80',
+    imageUrl: '/instagram/DgD5porsvg3.jpg',
     active: true,
     expiresAt: '2026-12-31',
   },

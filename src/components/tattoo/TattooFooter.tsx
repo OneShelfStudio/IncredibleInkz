@@ -14,7 +14,7 @@ export default function TattooFooter() {
               {STUDIO_INFO.name}
             </h3>
             <p className="text-sm text-neutral-400 leading-relaxed">
-              Custom tattooing and fine art by {STUDIO_INFO.artist} in Barbados. Built for clean lines, sterile sessions, and bold healing.
+              Custom tattooing and fine art by our studio artists in Barbados. Built for clean lines, sterile sessions, and bold healing.
             </p>
           </div>
 

@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'IncredibleInkz | Kyle Hackett Custom Tattoo Studio Barbados',
+  title: 'IncredibleInkz | Custom Tattoo & Piercing Studio Barbados',
   description:
-    'Custom black and grey realism, fine line, lettering, and cover-ups by Kyle Hackett in Barbados. Browse the dated Instagram gallery and book online.',
+    'Custom black and grey realism, fine line, lettering, and cover-ups by IncredibleInkz in Barbados. Browse our dated Instagram gallery and book online.',
 };
 
 export default function RootLayout({

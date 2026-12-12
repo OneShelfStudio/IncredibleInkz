@@ -13,6 +13,7 @@ import {
   DollarSign,
 } from 'lucide-react';
 import {
+  ARTIST_OPTIONS,
   BODY_PLACEMENTS,
   SIZE_TIERS,
   STUDIO_INFO,
@@ -37,6 +38,7 @@ export default function BookingSystem({
   const [clientName, setClientName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [artist, setArtist] = useState<string>(ARTIST_OPTIONS[0]);
   const [style, setStyle] = useState<string>('Black & Grey');
   const [placement, setPlacement] = useState<string>('Forearm');
   const [sizeIndex, setSizeIndex] = useState<number>(2);
@@ -170,6 +172,7 @@ export default function BookingSystem({
           clientName,
           phone,
           email,
+          artist,
           style,
           placement,
           size: selectedTier.label,
@@ -243,9 +246,10 @@ export default function BookingSystem({
 
   const buildWhatsappBookingUrl = (booking: TattooBooking) => {
     const text = [
-      `Hello Kyle, I submitted a booking on IncredibleInkz.`,
+      `Hello IncredibleInkz, I submitted a booking on your website.`,
       `Ref: ${booking.bookingRef}`,
       `Name: ${booking.clientName}`,
+      `Artist: ${booking.artist || 'Any Available Artist'}`,
       `Style: ${booking.style} | Placement: ${booking.placement}`,
       `Size: ${booking.size}`,
       `Preferred: ${booking.preferredDate} at ${booking.preferredTime}`,
@@ -266,7 +270,7 @@ export default function BookingSystem({
             Book or Track Your <span className="text-amber-300 italic font-normal">Session</span>
           </h2>
           <p className="text-neutral-400 text-sm mt-2 max-w-xl mx-auto">
-            Get an instant price estimate, sign your 18+ consent, and lock your slot with Kyle Hackett.
+            Get an instant price estimate, sign your 18+ consent, and lock your slot with our studio artists.
           </p>
         </div>
 
@@ -337,7 +341,7 @@ export default function BookingSystem({
                     className="px-6 py-3.5 rounded-sm bg-emerald-500 hover:bg-emerald-400 text-neutral-950 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2"
                   >
                     <MessageSquare className="w-4 h-4" />
-                    Send to Kyle on WhatsApp
+                    Send to Studio on WhatsApp
                   </a>
                   <button
                     type="button"
@@ -425,7 +429,23 @@ export default function BookingSystem({
                 </div>
 
                 {/* Tattoo Specs */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-neutral-400 mb-1.5">
+                      Preferred Artist
+                    </label>
+                    <select
+                      value={artist}
+                      onChange={(e) => setArtist(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-400"
+                    >
+                      {ARTIST_OPTIONS.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-xs font-mono uppercase text-neutral-400 mb-1.5">
                       Tattoo Style

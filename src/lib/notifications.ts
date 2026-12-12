@@ -154,7 +154,7 @@ export async function sendNewBookingNotifications(
             <p style="color: #fbbf24; font-size: 12px; font-weight: bold; text-transform: uppercase; margin: 0 0 8px 0;">IncredibleInkz Barbados</p>
             <h2 style="margin: 0 0 12px 0; color: #ffffff;">We received your request, ${booking.clientName}</h2>
             <p style="font-size: 14px; color: #d4d4d4; line-height: 1.6;">
-              Your reference code is <strong style="color: #fbbf24;">${booking.bookingRef}</strong>. Kyle Hackett will review your idea and follow up to confirm your consultation and $${booking.depositBbd} BBD deposit.
+              Your reference code is <strong style="color: #fbbf24;">${booking.bookingRef}</strong>. Our studio team will review your idea and follow up to confirm your consultation and $${booking.depositBbd} BBD deposit.
             </p>
             <p style="font-size: 13px; color: #a3a3a3; line-height: 1.6;">
               Requested Slot: ${booking.preferredDate} at ${booking.preferredTime}<br/>

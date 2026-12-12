@@ -86,7 +86,7 @@ export default function PortfolioGrid({ onSelectForBooking }: PortfolioGridProps
               Dated Studio <span className="text-amber-300 italic font-normal">Gallery</span>
             </h2>
             <p className="text-neutral-400 text-sm mt-2 max-w-xl">
-              Browse recent ink by Kyle Hackett with original session dates. Tap any piece to inspect details or book a similar style.
+              Browse recent ink by our studio artists with original session dates. Tap any piece to inspect details or book a similar style.
             </p>
           </div>
 

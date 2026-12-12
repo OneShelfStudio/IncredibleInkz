@@ -10,25 +10,31 @@ export default function HomePage() {
     <div className="bg-neutral-950 text-white min-h-screen">
       <TattooNav />
 
-      {/* HERO SECTION */}
+      {/* HERO SECTION USING REAL STUDIO WORK */}
       <section className="relative min-h-[82vh] flex items-center justify-center pt-16 pb-16 overflow-hidden">
-        <div className="absolute inset-0 z-0">
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="h-full w-full object-cover opacity-45"
-          >
-            <source src="/videos/tattoo_broll.mp4" type="video/mp4" />
-          </video>
-          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/75 to-neutral-950/45" />
+        <div className="absolute inset-0 z-0 grid grid-cols-3 gap-1 opacity-25">
+          <img
+            src="/instagram/DgTanLCs4jo.jpg"
+            alt="IncredibleInkz realism tattoo"
+            className="w-full h-full object-cover"
+          />
+          <img
+            src="/instagram/DgtBDdmsPic.jpg"
+            alt="IncredibleInkz sleeve tattoo"
+            className="w-full h-full object-cover"
+          />
+          <img
+            src="/instagram/DgPiggBMkDU.jpg"
+            alt="IncredibleInkz custom tattoo"
+            className="w-full h-full object-cover"
+          />
         </div>
+        <div className="absolute inset-0 z-0 bg-gradient-to-t from-neutral-950 via-neutral-950/80 to-neutral-950/70" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-6">
           <div className="w-px h-10 bg-amber-400/60 mx-auto" />
           <p className="text-xs font-mono font-bold uppercase tracking-[0.22em] text-amber-300">
-            {STUDIO_INFO.name} &bull; {STUDIO_INFO.artist} &bull; {STUDIO_INFO.location}
+            {STUDIO_INFO.name} &bull; {STUDIO_INFO.location} &bull; Appointments Only
           </p>
 
           <div className="max-w-4xl mx-auto space-y-4">
@@ -39,7 +45,7 @@ export default function HomePage() {
               </span>
             </h1>
             <p className="text-neutral-200 text-base sm:text-xl max-w-2xl mx-auto font-light leading-relaxed">
-              Black and grey realism, sharp lettering, fine line work, and full cover-ups by Kyle Hackett. View dated pieces from Instagram, estimate your session in BBD, and book online.
+              Black and grey realism, sharp lettering, fine line work, and full cover-ups by our Barbados studio artists. View dated pieces from Instagram, estimate your session in BBD, and book online.
             </p>
           </div>
 
@@ -79,7 +85,7 @@ export default function HomePage() {
                 <span className="text-2xl sm:text-3xl font-serif font-bold text-white">5.0</span>
                 <Star className="w-5 h-5 fill-amber-300 text-amber-300" />
               </div>
-              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Bridgetown Studio</span>
+              <span className="text-[11px] text-neutral-400 uppercase tracking-wider">Private Studio (Public Soon)</span>
             </div>
           </div>
         </div>

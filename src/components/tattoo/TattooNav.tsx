@@ -12,7 +12,7 @@ export default function TattooNav() {
   const navLinks = [
     { label: 'Gallery', href: '#portfolio' },
     { label: 'Flash Drops', href: '#flash' },
-    { label: 'Artist', href: '#artist' },
+    { label: 'Artists', href: '#artists' },
     { label: 'Aftercare & FAQ', href: '#aftercare' },
     { label: 'Book / Track', href: '#booking' },
   ];
