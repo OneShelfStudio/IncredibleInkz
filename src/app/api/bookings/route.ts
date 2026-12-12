@@ -3,9 +3,15 @@ import {
   createBooking,
   findBooking,
   getAllBookings,
+  getBookedSlotsForDate,
+  getStudioSettings,
   updateBookingStatus,
 } from '@/lib/store';
 import { STUDIO_INFO } from '@/data/studioData';
+import {
+  sendBookingConfirmedEmail,
+  sendNewBookingNotifications,
+} from '@/lib/notifications';
 
 export async function GET(request: Request) {
   try {
@@ -49,6 +55,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const origin = new URL(request.url).origin;
     const {
       clientName,
       phone,
@@ -73,6 +80,23 @@ export async function POST(request: Request) {
       );
     }
 
+    // Conflict check if a specific date & time was chosen
+    if (preferredDate && preferredDate !== 'Flexible' && preferredTime) {
+      const { isBlockedDay, bookedTimes } = await getBookedSlotsForDate(preferredDate);
+      if (isBlockedDay) {
+        return NextResponse.json(
+          { error: 'That date is marked unavailable by the studio. Please select another day.' },
+          { status: 409 }
+        );
+      }
+      if (bookedTimes.includes(preferredTime)) {
+        return NextResponse.json(
+          { error: `The ${preferredTime} slot on ${preferredDate} is already reserved. Please pick another time.` },
+          { status: 409 }
+        );
+      }
+    }
+
     const booking = await createBooking({
       clientName,
       phone,
@@ -91,10 +115,15 @@ export async function POST(request: Request) {
       artistNotes: 'Submitted via IncredibleInkz booking portal.',
     });
 
+    // Fire email notifications (non-blocking if unconfigured)
+    const settings = await getStudioSettings();
+    const emailResults = await sendNewBookingNotifications(booking, settings, origin);
+
     return NextResponse.json({
       success: true,
       booking,
       bookingRef: booking.bookingRef,
+      emailResults,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to create booking';
@@ -121,7 +150,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Booking not found.' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, booking: updated });
+    let confirmedEmailSent = false;
+    if (status === 'confirmed') {
+      const settings = await getStudioSettings();
+      const res = await sendBookingConfirmedEmail(updated, settings);
+      confirmedEmailSent = res.delivered;
+    }
+
+    return NextResponse.json({ success: true, booking: updated, confirmedEmailSent });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to update booking';
     return NextResponse.json({ error: message }, { status: 500 });

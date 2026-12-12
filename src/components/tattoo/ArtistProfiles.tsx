@@ -43,15 +43,15 @@ export default function ArtistProfiles() {
             </h2>
 
             <p className="text-neutral-300 text-base leading-relaxed">
-              Kyle Hackett founded {STUDIO_INFO.name} in Barbados to give clients clean linework, smooth black and grey shading, and custom compositions that age well in tropical sun. Every consultation starts with your placement, skin tone, and anatomy before a single needle touches skin.
+              Kyle Hackett founded {STUDIO_INFO.name} in Barbados to give clients clean linework, smooth black and grey shading, and custom compositions that age well in tropical sun. Currently operating by appointment from a private home studio in Vauxhall, Christ Church while preparing to open a full public studio soon.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               {[
+                'Private home studio now, public storefront opening soon',
+                'Exact directions & pin sent after deposit confirmation',
                 'Single-use sterile cartridges opened in front of you',
-                'Custom digital stencil sizing before every session',
-                'Transparent BBD & USD quotes upfront',
-                'Cover-up and scar camouflage consultations',
+                '18+ only, appointments only, no extra guests allowed',
               ].map((item) => (
                 <div
                   key={item}

@@ -53,12 +53,34 @@ export default function BookingSystem({
   const [submitting, setSubmitting] = useState(false);
   const [submittedBooking, setSubmittedBooking] = useState<TattooBooking | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [bookedSlots, setBookedSlots] = useState<string[]>([]);
+  const [isBlockedDay, setIsBlockedDay] = useState(false);
+  const [checkingSlots, setCheckingSlots] = useState(false);
 
   // Tracking state
   const [searchRef, setSearchRef] = useState('');
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [trackingResult, setTrackingResult] = useState<TattooBooking | null>(null);
   const [trackingError, setTrackingError] = useState('');
+
+  useEffect(() => {
+    if (!preferredDate) {
+      setBookedSlots([]);
+      setIsBlockedDay(false);
+      return;
+    }
+    setCheckingSlots(true);
+    fetch(`/api/availability?date=${encodeURIComponent(preferredDate)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setBookedSlots(data.bookedTimes || []);
+          setIsBlockedDay(Boolean(data.isBlockedDay));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingSlots(false));
+  }, [preferredDate]);
 
   useEffect(() => {
     if (prefillStyle) setStyle(prefillStyle);
@@ -469,24 +491,36 @@ export default function BookingSystem({
                   </div>
                   <div>
                     <label className="block text-xs font-mono uppercase text-neutral-400 mb-1.5">
-                      Preferred Time Slot
+                      Preferred Time Slot {checkingSlots && '(Checking...)'}
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {TIME_SLOTS.map((slot) => (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() => setPreferredTime(slot)}
-                          className={`py-2 px-2 rounded-sm text-xs font-mono border transition-colors ${
-                            preferredTime === slot
-                              ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
-                              : 'bg-neutral-950 text-neutral-300 border-white/15 hover:border-white/30'
-                          }`}
-                        >
-                          {slot}
-                        </button>
-                      ))}
-                    </div>
+                    {isBlockedDay ? (
+                      <div className="p-3 rounded-sm bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+                        This date is unavailable on the studio calendar. Please pick another day.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2">
+                        {TIME_SLOTS.map((slot) => {
+                          const taken = bookedSlots.includes(slot);
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              disabled={taken}
+                              onClick={() => setPreferredTime(slot)}
+                              className={`py-2 px-2 rounded-sm text-xs font-mono border transition-colors ${
+                                taken
+                                  ? 'bg-neutral-900/40 text-neutral-600 border-white/5 line-through cursor-not-allowed'
+                                  : preferredTime === slot
+                                    ? 'bg-amber-400 text-neutral-950 border-amber-400 font-bold'
+                                    : 'bg-neutral-950 text-neutral-300 border-white/15 hover:border-white/30'
+                              }`}
+                            >
+                              {slot}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -514,7 +548,7 @@ export default function BookingSystem({
                       className="mt-1 accent-amber-400 w-4 h-4"
                     />
                     <span className="text-xs text-neutral-300 leading-relaxed">
-                      I confirm I am at least 18 years old, will present valid photo ID at my session, and understand a ${selectedTier.depositBbd} BBD deposit is required to lock my date.
+                      I confirm I am at least 18 years old, will present valid photo ID at my session, will arrive alone (no extra guests), and understand a ${selectedTier.depositBbd} BBD deposit is required to lock my date and receive private home studio directions.
                     </span>
                   </label>
 

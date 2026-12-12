@@ -26,6 +26,7 @@ import {
   TATTOO_STYLES,
   TattooBooking,
 } from '@/data/studioData';
+import { buildGoogleCalendarUrl } from '@/lib/calendarSync';
 
 interface LedgerStats {
   perApptFeeBbd: number;
@@ -51,12 +52,24 @@ export default function AdminDashboardPage() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'appointments' | 'gallery' | 'flash'>('appointments');
+  const [activeTab, setActiveTab] = useState<'appointments' | 'gallery' | 'flash' | 'settings'>('appointments');
   const [bookings, setBookings] = useState<TattooBooking[]>([]);
   const [ledger, setLedger] = useState<LedgerStats | null>(null);
   const [gallery, setGallery] = useState<GalleryPost[]>([]);
   const [flashDrops, setFlashDrops] = useState<FlashDrop[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Schedule & Email settings state
+  const [studioSettings, setStudioSettings] = useState({
+    ownerEmail: '',
+    googleScriptWebhookUrl: '',
+    googleScriptSecret: 'incredibleinkz_mail_2026',
+    privateStudioPinNote: '',
+    blockedDates: [] as string[],
+  });
+  const [newBlockedDate, setNewBlockedDate] = useState('');
+  const [settingsMsg, setSettingsMsg] = useState('');
+  const [testEmailTarget, setTestEmailTarget] = useState('');
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -90,24 +103,36 @@ export default function AdminDashboardPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [bRes, gRes, fRes] = await Promise.all([
+      const [bRes, gRes, fRes, sRes] = await Promise.all([
         fetch('/api/bookings'),
         fetch('/api/gallery'),
         fetch('/api/flash'),
+        fetch('/api/settings'),
       ]);
-      const [bData, gData, fData] = await Promise.all([bRes.json(), gRes.json(), fRes.json()]);
+      const [bData, gData, fData, sData] = await Promise.all([
+        bRes.json(),
+        gRes.json(),
+        fRes.json(),
+        sRes.json(),
+      ]);
       if (bData.success) {
         setBookings(bData.bookings || []);
         setLedger(bData.ledger || null);
       }
       if (gData.success) setGallery(gData.posts || []);
       if (fData.success) setFlashDrops(fData.flashDrops || []);
+      if (sData.success && sData.settings) {
+        setStudioSettings(sData.settings);
+        if (!testEmailTarget && sData.settings.ownerEmail) {
+          setTestEmailTarget(sData.settings.ownerEmail);
+        }
+      }
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [testEmailTarget]);
 
   useEffect(() => {
     if (unlocked) {
@@ -437,6 +462,18 @@ export default function AdminDashboardPage() {
             <Flame className="w-4 h-4" />
             Flash Drops ({flashDrops.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`px-4 py-2 rounded-sm text-xs font-bold uppercase tracking-wider flex items-center gap-2 ${
+              activeTab === 'settings'
+                ? 'bg-amber-400 text-neutral-950'
+                : 'bg-neutral-900 text-neutral-300 border border-white/10'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            Schedule &amp; Email
+          </button>
         </div>
 
         {/* TAB 1: APPOINTMENTS */}
@@ -529,15 +566,26 @@ export default function AdminDashboardPage() {
                       </h2>
                       <p className="text-xs text-neutral-400">{selectedBooking.phone}</p>
                     </div>
-                    <a
-                      href={`https://wa.me/${selectedBooking.phone.replace(/\D/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-2 rounded-sm bg-emerald-500 hover:bg-emerald-400 text-neutral-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      WhatsApp
-                    </a>
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={`https://wa.me/${selectedBooking.phone.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-2 rounded-sm bg-emerald-500 hover:bg-emerald-400 text-neutral-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        WhatsApp
+                      </a>
+                      <a
+                        href={buildGoogleCalendarUrl(selectedBooking, studioSettings.privateStudioPinNote)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-2 rounded-sm border border-white/20 hover:border-amber-400 text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-amber-300" />
+                        GCal
+                      </a>
+                    </div>
                   </div>
 
                   <div className="space-y-2 text-sm">
@@ -828,6 +876,206 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: SCHEDULE & EMAIL AUTOMATION */}
+        {activeTab === 'settings' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-5">
+              <h3 className="text-lg font-bold text-white">
+                Email Automation &amp; Private Studio Pin
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Exact home studio directions are kept off the public website and emailed automatically only when you mark a booking as Confirmed.
+              </p>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Kyle&apos;s Notification Email
+                  </label>
+                  <input
+                    type="email"
+                    value={studioSettings.ownerEmail}
+                    onChange={(e) =>
+                      setStudioSettings({ ...studioSettings, ownerEmail: e.target.value })
+                    }
+                    placeholder="kyle@example.com"
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Private Home Studio Pin / Arrival Note (Sent on Confirmation)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={studioSettings.privateStudioPinNote}
+                    onChange={(e) =>
+                      setStudioSettings({
+                        ...studioSettings,
+                        privateStudioPinNote: e.target.value,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                    Google Apps Script Gmail Relay URL (Same setup as RidgeCars)
+                  </label>
+                  <input
+                    type="url"
+                    value={studioSettings.googleScriptWebhookUrl}
+                    onChange={(e) =>
+                      setStudioSettings({
+                        ...studioSettings,
+                        googleScriptWebhookUrl: e.target.value,
+                      })
+                    }
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setSettingsMsg('Saving...');
+                      const res = await fetch('/api/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(studioSettings),
+                      });
+                      setSettingsMsg(res.ok ? 'Settings saved.' : 'Save failed.');
+                    }}
+                    className="px-5 py-2.5 rounded-sm bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-black uppercase tracking-wider"
+                  >
+                    Save Settings
+                  </button>
+
+                  <input
+                    type="email"
+                    value={testEmailTarget}
+                    onChange={(e) => setTestEmailTarget(e.target.value)}
+                    placeholder="Test email recipient"
+                    className="px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-xs text-white"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setSettingsMsg('Sending test email...');
+                      const res = await fetch('/api/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'test_email', to: testEmailTarget }),
+                      });
+                      const data = await res.json();
+                      setSettingsMsg(
+                        data.success
+                          ? `Test email sent via ${data.provider}.`
+                          : data.error || 'Email not configured yet.'
+                      );
+                    }}
+                    className="px-4 py-2.5 rounded-sm border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 text-xs font-bold uppercase tracking-wider"
+                  >
+                    Send Test Email
+                  </button>
+                </div>
+
+                {settingsMsg && (
+                  <p className="text-xs font-mono text-amber-300">{settingsMsg}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 space-y-6">
+              <div className="p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4">
+                <h3 className="text-base font-bold text-white">
+                  Phone &amp; Google Calendar Sync (.ics)
+                </h3>
+                <p className="text-xs text-neutral-400 leading-relaxed">
+                  Subscribe to this URL in Google Calendar or Apple Calendar so every new tattoo appointment appears on your phone automatically.
+                </p>
+                <div className="p-3 rounded-sm bg-neutral-950 border border-white/15 font-mono text-xs text-amber-300 break-all">
+                  {typeof window !== 'undefined'
+                    ? `${window.location.origin}/api/calendar/feed?key=1830`
+                    : '/api/calendar/feed?key=1830'}
+                </div>
+                <a
+                  href="/api/calendar/feed?key=1830"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-neutral-950 border border-white/15 hover:border-amber-400 text-xs font-bold uppercase text-white"
+                >
+                  <Download className="w-3.5 h-3.5 text-amber-300" />
+                  Download .ics Calendar File
+                </a>
+              </div>
+
+              <div className="p-6 rounded-sm bg-neutral-900 border border-white/10 space-y-4">
+                <h3 className="text-base font-bold text-white">
+                  Blocked Dates / Days Off
+                </h3>
+                <div className="flex gap-2">
+                  <input
+                    type="date"
+                    value={newBlockedDate}
+                    onChange={(e) => setNewBlockedDate(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-sm bg-neutral-950 border border-white/15 text-sm text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!newBlockedDate) return;
+                      const nextDates = Array.from(
+                        new Set([...studioSettings.blockedDates, newBlockedDate])
+                      ).sort();
+                      const next = { ...studioSettings, blockedDates: nextDates };
+                      setStudioSettings(next);
+                      setNewBlockedDate('');
+                      await fetch('/api/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(next),
+                      });
+                    }}
+                    className="px-4 py-2 rounded-sm bg-amber-400 text-neutral-950 text-xs font-black uppercase"
+                  >
+                    Block Day
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {studioSettings.blockedDates.length === 0 ? (
+                    <span className="text-xs text-neutral-500">No blocked dates set.</span>
+                  ) : (
+                    studioSettings.blockedDates.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={async () => {
+                          const nextDates = studioSettings.blockedDates.filter((x) => x !== d);
+                          const next = { ...studioSettings, blockedDates: nextDates };
+                          setStudioSettings(next);
+                          await fetch('/api/settings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(next),
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-sm bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-mono"
+                      >
+                        {d} x
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

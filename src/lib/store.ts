@@ -12,11 +12,29 @@ import {
 } from '@/data/studioData';
 import { INSTAGRAM_GALLERY_SEED } from '@/data/instagramGallery';
 
+export interface StudioSettingsConfig {
+  ownerEmail: string;
+  googleScriptWebhookUrl: string;
+  googleScriptSecret: string;
+  privateStudioPinNote: string;
+  blockedDates: string[];
+}
+
 interface LocalDatabase {
   bookings: TattooBooking[];
   gallery: GalleryPost[];
   flashDrops: FlashDrop[];
+  settings?: StudioSettingsConfig;
 }
+
+const DEFAULT_SETTINGS: StudioSettingsConfig = {
+  ownerEmail: process.env.OWNER_NOTIFICATION_EMAIL || '',
+  googleScriptWebhookUrl: process.env.GOOGLE_SCRIPT_EMAIL_WEBHOOK_URL || '',
+  googleScriptSecret: process.env.GOOGLE_SCRIPT_EMAIL_SECRET || 'incredibleinkz_mail_2026',
+  privateStudioPinNote:
+    'Vauxhall, Christ Church (Private Home Studio). Exact Google Maps pin and gate instructions are shared via WhatsApp (+1 246 830-1830) on the morning of your confirmed session.',
+  blockedDates: [],
+};
 
 const DB_PATH = path.join(process.cwd(), 'data', 'incredibleinkz-db.json');
 
@@ -29,6 +47,7 @@ function ensureDb(): LocalDatabase {
         bookings: parsed.bookings ?? SEED_BOOKINGS,
         gallery: parsed.gallery ?? INSTAGRAM_GALLERY_SEED,
         flashDrops: parsed.flashDrops ?? SEED_FLASH_DROPS,
+        settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
       };
     }
   } catch (err) {
@@ -39,6 +58,7 @@ function ensureDb(): LocalDatabase {
     bookings: [...SEED_BOOKINGS],
     gallery: [...INSTAGRAM_GALLERY_SEED],
     flashDrops: [...SEED_FLASH_DROPS],
+    settings: { ...DEFAULT_SETTINGS },
   };
   saveDb(initial);
   return initial;
@@ -265,4 +285,72 @@ export async function createFlashDrop(drop: Omit<FlashDrop, 'id'>): Promise<Flas
   db.flashDrops.unshift(newDrop);
   saveDb(db);
   return newDrop;
+}
+
+export async function getStudioSettings(): Promise<StudioSettingsConfig> {
+  if (isSanityConfigured && process.env.SANITY_API_TOKEN) {
+    try {
+      const doc = await adminClient.fetch<Partial<StudioSettingsConfig> | null>(
+        `*[_type == "studioSettings" && _id == "studio-settings-main"][0]`
+      );
+      if (doc) {
+        return {
+          ownerEmail: doc.ownerEmail ?? DEFAULT_SETTINGS.ownerEmail,
+          googleScriptWebhookUrl:
+            doc.googleScriptWebhookUrl ?? DEFAULT_SETTINGS.googleScriptWebhookUrl,
+          googleScriptSecret:
+            doc.googleScriptSecret ?? DEFAULT_SETTINGS.googleScriptSecret,
+          privateStudioPinNote:
+            doc.privateStudioPinNote ?? DEFAULT_SETTINGS.privateStudioPinNote,
+          blockedDates: Array.isArray(doc.blockedDates)
+            ? doc.blockedDates
+            : DEFAULT_SETTINGS.blockedDates,
+        };
+      }
+    } catch (err) {
+      console.warn('Sanity getStudioSettings fallback:', err);
+    }
+  }
+  return ensureDb().settings ?? DEFAULT_SETTINGS;
+}
+
+export async function saveStudioSettings(
+  updates: Partial<StudioSettingsConfig>
+): Promise<StudioSettingsConfig> {
+  const current = await getStudioSettings();
+  const next: StudioSettingsConfig = { ...current, ...updates };
+
+  if (isSanityConfigured && process.env.SANITY_API_TOKEN) {
+    try {
+      await adminClient
+        .patch('studio-settings-main')
+        .set(next)
+        .commit();
+    } catch (err) {
+      console.warn('Sanity saveStudioSettings warning:', err);
+    }
+  }
+
+  const db = ensureDb();
+  db.settings = next;
+  saveDb(db);
+  return next;
+}
+
+export async function getBookedSlotsForDate(dateStr: string): Promise<{
+  isBlockedDay: boolean;
+  bookedTimes: string[];
+}> {
+  const [bookings, settings] = await Promise.all([
+    getAllBookings(),
+    getStudioSettings(),
+  ]);
+
+  const isBlockedDay = settings.blockedDates.includes(dateStr);
+  const activeStatuses = new Set(['pending', 'consult_scheduled', 'confirmed']);
+  const bookedTimes = bookings
+    .filter((b) => b.preferredDate === dateStr && activeStatuses.has(b.status))
+    .map((b) => b.preferredTime);
+
+  return { isBlockedDay, bookedTimes };
 }

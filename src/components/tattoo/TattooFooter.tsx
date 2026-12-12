@@ -24,7 +24,7 @@ export default function TattooFooter() {
             </div>
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>{STUDIO_INFO.location}</span>
+              <span>Private Home Studio, {STUDIO_INFO.location} (Public Studio Soon)</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-400 shrink-0" />
